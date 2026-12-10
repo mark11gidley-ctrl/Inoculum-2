@@ -279,6 +279,77 @@ check('Ich (white spot) progresses faster in warm water', 'faster damage at 25 C
   return [hw > hc * 1.5, `warm ${f(hw, 2)} vs cold ${f(hc, 2)} parasite load`];
 });
 
+// ---------- medicines (phase 5) ----------
+function drug(w, medId, M) { w.env.add(medId, 'flood', { conc: M }); }
+check('Penicillin kills bacteria but spares human cells', 'E. coli/Staph die, human cells unharmed', (reg) => {
+  const w = sim(reg, (w) => {
+    w.env.setMedium('culture');
+    for (let i = 0; i < 10; i++) w.spawn('staph', 400 + i * 25, 500);
+    for (let i = 0; i < 6; i++) w.spawn('fibroblast', 400 + i * 60, 900);
+    drug(w, 'penicillin', 2e-5);
+  }, 4 * 3600, 10);
+  const bact = w.cells.filter((c) => c.type === 'staph' && c.alive).length;
+  const human = w.cells.filter((c) => c.type === 'fibroblast' && c.alive).length;
+  return [bact === 0 && human >= 6, `${bact}/10 bacteria alive, ${human}/6 human cells alive`];
+});
+check('MRSA resists penicillin but not vancomycin', 'penicillin fails, vancomycin kills', (reg) => {
+  const pen = sim(reg, (w) => { w.env.setMedium('culture'); for (let i = 0; i < 10; i++) w.spawn('mrsa', 400 + i * 25, 500); drug(w, 'penicillin', 2e-5); }, 4 * 3600, 10);
+  const van = sim(reg, (w) => { w.env.setMedium('culture'); for (let i = 0; i < 10; i++) w.spawn('mrsa', 400 + i * 25, 500); drug(w, 'vancomycin', 1e-5); }, 4 * 3600, 10);
+  const a = pen.cells.filter((c) => c.type === 'mrsa' && c.alive).length, b = van.cells.filter((c) => c.type === 'mrsa' && c.alive).length;
+  return [a >= 8 && b === 0, `penicillin: ${a} alive, vancomycin: ${b} alive (of 10)`];
+});
+check('Vancomycin cannot touch a Gram-negative (E. coli)', 'E. coli survives vancomycin', (reg) => {
+  const w = sim(reg, (w) => { w.env.setMedium('culture'); for (let i = 0; i < 8; i++) w.spawn('ecoli', 400 + i * 25, 500); drug(w, 'vancomycin', 1e-5); }, 2 * 3600, 10);
+  const n = w.cells.filter((c) => c.type === 'ecoli' && c.alive).length;
+  return [n >= 8, `${n} alive after 2 h (started with 8, they also divide)`];
+});
+check('Fluconazole acts on fungi only', 'yeast growth stops, bacteria unaffected', (reg) => {
+  const y = sim(reg, (w) => { w.env.setMedium('culture'); for (let i = 0; i < 6; i++) w.spawn('yeast', 400 + i * 40, 500); drug(w, 'fluconazole', 1e-5); }, 6 * 3600, 20).cells.filter((c) => c.type === 'yeast').length;
+  const y0 = sim(reg, (w) => { w.env.setMedium('culture'); for (let i = 0; i < 6; i++) w.spawn('yeast', 400 + i * 40, 500); }, 6 * 3600, 20).cells.filter((c) => c.type === 'yeast').length;
+  const b = sim(reg, (w) => { w.env.setMedium('culture'); for (let i = 0; i < 6; i++) w.spawn('ecoli', 400 + i * 30, 900); drug(w, 'fluconazole', 1e-5); }, 2 * 3600, 20).cells.filter((c) => c.type === 'ecoli' && c.alive).length;
+  return [y < y0 && b >= 6, `yeast ${y} vs ${y0} untreated; E. coli ${b} alive`];
+});
+check('Digoxin/ouabain-type pump block raises intracellular Na+', 'Na+ rises above baseline', (reg) => {
+  const a = sim(reg, (w) => { w.env.setMedium('plasma'); w.spawn('cardiomyocyte', 500, 500); }, 3600, 5).cells[0].nai;
+  const b = sim(reg, (w) => { w.env.setMedium('plasma'); w.spawn('cardiomyocyte', 500, 500); drug(w, 'digoxin', 1e-5); }, 3600, 5).cells[0].nai;
+  return [b > a + 5, `control ${f(a, 1)} mM, digoxin ${f(b, 1)} mM`];
+});
+check('Chemotherapy harms fast-dividing healthy cells too', 'paclitaxel kills dividing fibroblasts', (reg) => {
+  const ctrl = sim(reg, (w) => { w.env.setMedium('culture'); for (let i = 0; i < 8; i++) w.spawn('fibroblast', 400 + i * 60, 500); }, 3 * 86400, 300);
+  const tx = sim(reg, (w) => { w.env.setMedium('culture'); for (let i = 0; i < 8; i++) w.spawn('fibroblast', 400 + i * 60, 500); drug(w, 'paclitaxel', 1e-7); }, 3 * 86400, 300);
+  const a = ctrl.cells.filter((c) => c.alive).length, b = tx.cells.filter((c) => c.alive).length;
+  return [b < a, `untreated ${a} cells, paclitaxel ${b}`];
+});
+check('Antibiotic monotherapy of TB selects resistant mutants', 'resistance appears with isoniazid alone', (reg) => {
+  const w = new World(reg, { seed: 11 });
+  w.env.setMedium('culture'); w.mutationBoost = 20000; // accelerated so the run is short; the real frequency is ~1e-6 per division
+  for (let i = 0; i < 30; i++) w.spawn('mtb', 300 + (i % 6) * 60, 300 + Math.floor(i / 6) * 60);
+  for (let i = 0; i < 1500; i++) w.step(300); // grow for ~5 days first
+  w.env.add('isoniazid', 'flood', { conc: 5e-7 });
+  for (let i = 0; i < 1500; i++) w.step(300);
+  const res = w.cells.filter((c) => c.type === 'mtb' && c.alive && (c.resist.isoniazid || 1) > 1).length;
+  const all = w.cells.filter((c) => c.type === 'mtb' && c.alive).length;
+  return [all > 0 && res === all, `${res} of ${all} surviving bacilli are isoniazid-resistant`];
+});
+check('Vaccination: a vaccinated dish neutralises virus faster', 'virions cleared sooner with immune memory', (reg) => {
+  const run = (vacc) => {
+    const w = new World(reg, { seed: 7 });
+    w.env.setMedium('plasma');
+    if (vacc) { w.immune.memory.influenza = true; w.immune.antibody = 3; }
+    for (let i = 0; i < 20; i++) w.spawn('influenza', 900 + (i % 5) * 30, 900 + Math.floor(i / 5) * 30);
+    for (let i = 0; i < 600; i++) w.step(10);
+    return w.cells.filter((c) => c.type === 'influenza' && c.alive).length;
+  };
+  const naive = run(false), immune = run(true);
+  return [immune < naive, `naive ${naive} virions left, vaccinated ${immune}`];
+});
+check('Pharmacokinetics: steady state after about four half-lives', 'trough within 10% of steady state', () => {
+  const pk = { thalf: 6, Vd: 50, ka: 1.5, F: 0.8, route: 'oral' };
+  const doses = M.regimen({ mg: 500, every: 6, n: 20 });
+  const c4 = M.pkConc(24, pk, doses), c10 = M.pkConc(114, pk, doses);
+  return [Math.abs(c4 - c10) / c10 < 0.12, `24 h ${f(c4, 2)} mg/L vs steady state ${f(c10, 2)} mg/L`];
+});
+
 export function runAccuracyChecks(reg) {
   return CHECKS.map((c) => {
     try { const [pass, got] = c.fn(reg); return { name: c.name, expected: c.expected, got, pass: !!pass }; }

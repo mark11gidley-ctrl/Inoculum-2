@@ -1,0 +1,158 @@
+// DOCTOR MODE patient cases. Each case: presentation, the tests that can be ordered,
+// the correct diagnosis, acceptable treatments with dose windows, and what happens when it goes wrong.
+// Teaching material only — not medical advice.
+const k = (id, o) => ({ id, ...o });
+
+export const CASES = [
+  k('case-strep', {
+    title: 'Sore throat in a 9-year-old',
+    presentation: 'A 9-year-old has a 2-day fever of 38.9 °C, a very sore throat and tender neck glands. No cough or runny nose. The tonsils are red with white exudate.',
+    vitals: { Temperature: '38.9 °C', 'Heart rate': '110/min', 'Blood pressure': '100/65 mmHg', 'O₂ saturation': '99%' },
+    tests: {
+      'Rapid strep antigen': 'Positive for group A Streptococcus',
+      'Throat swab culture': 'Group A beta-haemolytic streptococci (48 h)',
+      'Full blood count': 'WCC 14.2 ×10⁹/L with neutrophilia',
+      'Monospot (EBV)': 'Negative',
+      'Chest X-ray': 'Normal — not indicated here',
+    },
+    diagnosis: 'strepthroat', disease: 'strepthroat',
+    options: [
+      { med: 'penicillin', mg: 500, every: 8, n: 30, correct: true, outcome: 'Correct. Amoxicillin for 10 days clears group A strep, shortens symptoms by about a day and — the real reason for treating — prevents rheumatic fever.' },
+      { med: 'cipro', mg: 500, every: 12, n: 10, correct: false, outcome: 'Works, but a fluoroquinolone for a simple sore throat is poor stewardship: tendon rupture risk in a child, C. difficile, and it drives resistance. Penicillin has never failed against group A strep.' },
+      { med: 'oseltamivir', mg: 75, every: 12, n: 10, correct: false, outcome: 'No effect — this is a bacterium, and oseltamivir blocks influenza neuraminidase. The child stays ill and remains at risk of rheumatic fever.' },
+    ],
+    teaching: 'Centor criteria (fever, exudate, tender nodes, no cough) plus a positive rapid test justify antibiotics. Narrow spectrum first.',
+  }),
+  k('case-mrsa', {
+    title: 'A painful red abscess after a gym injury',
+    presentation: 'A 28-year-old has a hot, painful 4 cm swelling on the thigh, 5 days after a graze. It is fluctuant with surrounding redness. Temperature 38.1 °C.',
+    vitals: { Temperature: '38.1 °C', 'Heart rate': '96/min', 'Blood pressure': '124/78 mmHg', 'O₂ saturation': '98%' },
+    tests: {
+      'Wound culture': 'Staphylococcus aureus, oxacillin-resistant (MRSA)',
+      'Oxacillin MIC': '32 µg/mL — resistant',
+      'Vancomycin MIC': '1 µg/mL — susceptible',
+      'Blood cultures': 'No growth at 48 h',
+      'C-reactive protein': '86 mg/L',
+    },
+    diagnosis: 'mrsainf', disease: 'mrsainf',
+    options: [
+      { med: 'vancomycin', mg: 1000, every: 12, n: 14, correct: true, outcome: 'Correct for MRSA (with drainage, which is the key step for any abscess). Vancomycin caps the D-Ala-D-Ala substrate, which PBP2a cannot work around.' },
+      { med: 'penicillin', mg: 500, every: 8, n: 21, correct: false, outcome: 'Fails: mecA gives this strain PBP2a, a penicillin-binding protein with very low beta-lactam affinity, so wall synthesis continues. The abscess grows.' },
+      { med: 'fluconazole', mg: 400, every: 24, n: 7, correct: false, outcome: 'No target: fluconazole inhibits a fungal P450 and does nothing to a bacterium.' },
+    ],
+    teaching: 'Drain the abscess. Choose by susceptibility, not by habit; MIC guides the choice.',
+  }),
+  k('case-dka', {
+    title: 'Thirst and weight loss in a 14-year-old',
+    presentation: 'A 14-year-old has lost 6 kg in a month, is drinking constantly and passing urine all night. Today they are drowsy and breathing deeply, with a sweet smell on the breath.',
+    vitals: { Temperature: '36.8 °C', 'Heart rate': '122/min', 'Blood pressure': '98/58 mmHg', 'Respiratory rate': '28/min (Kussmaul)' },
+    tests: {
+      'Capillary glucose': '26.4 mmol/L (475 mg/dL)',
+      'Blood ketones': '5.2 mmol/L',
+      'Venous blood gas': 'pH 7.12, HCO₃⁻ 8 mmol/L — metabolic acidosis',
+      'C-peptide': '0.06 nmol/L — no endogenous insulin',
+      'Anti-GAD65': 'Positive',
+      'HbA1c': '11.8%',
+    },
+    diagnosis: 't1d', disease: 't1d',
+    options: [
+      { med: 'insulinDrug', mg: 6, every: 6, n: 8, correct: true, outcome: 'Correct: fluids first, then an insulin infusion. Insulin switches off ketogenesis and lets glucose into cells. Potassium must be replaced as it follows insulin into the cells.' },
+      { med: 'metformin', mg: 1000, every: 12, n: 14, correct: false, outcome: 'Wrong disease: metformin reduces hepatic glucose output but cannot replace absent insulin. Ketoacidosis continues and the patient deteriorates.' },
+      { med: 'insulinDrug', mg: 60, every: 6, n: 8, correct: false, outcome: 'Right drug, far too much: glucose crashes. Severe hypoglycaemia causes confusion, seizures and can be fatal — insulin overdose is one of the commonest serious drug errors.' },
+    ],
+    teaching: 'Type 1 diabetes with ketoacidosis. Fluids, insulin, potassium, and look for the trigger.',
+  }),
+  k('case-tb', {
+    title: 'Three months of cough and night sweats',
+    presentation: 'A 34-year-old has coughed for 3 months, now with streaks of blood, drenching night sweats and 8 kg of weight loss. They moved from a high-incidence country two years ago.',
+    vitals: { Temperature: '37.9 °C', 'Heart rate': '92/min', 'Blood pressure': '116/72 mmHg', 'O₂ saturation': '96%' },
+    tests: {
+      'Chest X-ray': 'Right upper lobe cavitation',
+      'Sputum acid-fast smear': 'Positive, 2+',
+      'GeneXpert MTB/RIF': 'M. tuberculosis detected; rifampicin resistance not detected',
+      'Sputum culture': 'Positive at 21 days',
+      'HIV test': 'Negative',
+    },
+    diagnosis: 'tb', disease: 'tb',
+    options: [
+      { med: 'isoniazid', mg: 300, every: 24, n: 180, correct: false, combo: ['rifampin'], outcome: 'Isoniazid alone selects katG mutants within weeks — resistant TB. TB is always treated with at least two drugs the organism is sensitive to (standard therapy is four for 2 months, then two for 4).' },
+      { med: 'rifampin', mg: 600, every: 24, n: 180, correct: true, needs: ['isoniazid'], outcome: 'Correct when combined with isoniazid (and in practice pyrazinamide and ethambutol). Combination therapy means a single mutation cannot rescue the bacterium; treatment runs at least 6 months.' },
+      { med: 'penicillin', mg: 500, every: 8, n: 30, correct: false, outcome: 'No effect: mycobacteria have a waxy mycolic-acid wall and beta-lactams barely reach their targets.' },
+    ],
+    teaching: 'Never treat tuberculosis with one drug, and never stop early — both breed resistance.',
+  }),
+  k('case-anaphylaxis', {
+    title: 'Collapse at a birthday party',
+    presentation: 'A 22-year-old ate a peanut biscuit 10 minutes ago. They have widespread hives, swollen lips, a hoarse voice, wheeze and feel faint.',
+    vitals: { Temperature: '36.6 °C', 'Heart rate': '134/min', 'Blood pressure': '78/44 mmHg', 'O₂ saturation': '91%' },
+    tests: {
+      'Serum tryptase': '28 µg/L (taken within 2 h)',
+      'Specific IgE to peanut': 'Class 4 — strongly positive',
+      'Peak flow': 'Reduced, with audible wheeze',
+      'ECG': 'Sinus tachycardia',
+    },
+    diagnosis: 'allergy', disease: 'allergy',
+    options: [
+      { med: 'epinephrine', mg: 0.5, every: 1, n: 1, correct: true, outcome: 'Correct and urgent: intramuscular adrenaline into the outer thigh. Alpha1 restores blood pressure, beta2 opens the airways and stops further mast-cell degranulation. Give it first, before anything else.' },
+      { med: 'antihistamine', mg: 10, every: 24, n: 1, correct: false, outcome: 'Helps the itch and nothing else. Antihistamines do not reverse airway swelling or shock — relying on them in anaphylaxis costs lives.' },
+      { med: 'prednisone', mg: 40, every: 24, n: 3, correct: false, outcome: 'Steroids act over hours by changing transcription. They may reduce a late biphasic reaction but do nothing in the first critical minutes.' },
+    ],
+    teaching: 'Adrenaline first, intramuscularly, then airway, fluids and observation for a biphasic reaction.',
+  }),
+  k('case-mi', {
+    title: 'Crushing chest pain in a 58-year-old',
+    presentation: 'A 58-year-old smoker has 40 minutes of crushing central chest pain radiating to the jaw, with sweating and nausea.',
+    vitals: { Temperature: '36.9 °C', 'Heart rate': '98/min', 'Blood pressure': '148/88 mmHg', 'O₂ saturation': '96%' },
+    tests: {
+      'ECG': 'ST elevation in II, III and aVF — inferior STEMI',
+      'High-sensitivity troponin I': '4200 ng/L (normal <34)',
+      'LDL cholesterol': '4.9 mmol/L',
+      'Chest X-ray': 'Normal heart size, clear lungs',
+      'Echocardiogram': 'Inferior wall hypokinesia, EF 45%',
+    },
+    diagnosis: 'mi', disease: 'mi',
+    options: [
+      { med: 'aspirin', mg: 300, every: 24, n: 1, correct: true, outcome: 'Correct first step: 300 mg chewed aspirin irreversibly acetylates platelet COX-1 and cuts mortality. The definitive treatment is immediate reperfusion — primary PCI within 120 minutes.' },
+      { med: 'ibuprofen', mg: 400, every: 8, n: 6, correct: false, outcome: 'Harmful here: NSAIDs other than aspirin raise cardiovascular risk, and reversible COX inhibition gives no lasting antiplatelet effect. It also competes with aspirin for the same site.' },
+      { med: 'statin', mg: 80, every: 24, n: 30, correct: false, outcome: 'Right long-term drug, wrong moment. High-intensity statins are started after the event; they do nothing for an occluded artery in the next hour.' },
+    ],
+    teaching: 'Time is muscle: aspirin now, reperfusion within 120 minutes, then secondary prevention.',
+  }),
+  k('case-malaria', {
+    title: 'Fever after travel',
+    presentation: 'A 41-year-old returned from West Africa 10 days ago and now has cyclical fevers to 39.5 °C with rigors, headache and dark urine. They took no prophylaxis.',
+    vitals: { Temperature: '39.5 °C', 'Heart rate': '118/min', 'Blood pressure': '104/62 mmHg', 'O₂ saturation': '97%' },
+    tests: {
+      'Thick and thin blood films': 'P. falciparum ring forms, parasitaemia 6%',
+      'Rapid diagnostic test (HRP2)': 'Positive',
+      'Full blood count': 'Hb 8.1 g/dL, platelets 72 ×10⁹/L',
+      'Blood glucose': '3.2 mmol/L — low',
+      'Blood cultures': 'No growth',
+    },
+    diagnosis: 'malaria', disease: 'malaria',
+    options: [
+      { med: 'artemisinin', mg: 80, every: 12, n: 6, correct: true, outcome: 'Correct: an artemisinin-based combination (IV artesunate for severe disease, parasitaemia >5%). Artemisinin kills ring stages within hours; the partner drug clears the rest.' },
+      { med: 'chloroquine', mg: 600, every: 24, n: 3, correct: false, outcome: 'Fails in West Africa: pfcrt mutations pump chloroquine out of the food vacuole. The parasite keeps multiplying while you wait.' },
+      { med: 'penicillin', mg: 1200, every: 6, n: 20, correct: false, outcome: 'No effect on a protozoan parasite; severe malaria progresses to cerebral involvement and death.' },
+    ],
+    teaching: 'Any fever after travel is malaria until proven otherwise: films, parasitaemia, and ACT or IV artesunate.',
+  }),
+  k('case-cml', {
+    title: 'A very high white-cell count found by chance',
+    presentation: 'A 46-year-old had blood tests for tiredness. The white-cell count is 180 ×10⁹/L. The spleen is palpable 6 cm below the costal margin.',
+    vitals: { Temperature: '36.7 °C', 'Heart rate': '84/min', 'Blood pressure': '128/80 mmHg', 'O₂ saturation': '99%' },
+    tests: {
+      'Blood film': 'Full spectrum of myeloid precursors, basophilia',
+      'Cytogenetics': 't(9;22)(q34;q11) — Philadelphia chromosome',
+      'BCR-ABL1 PCR': 'Positive, 42% on the international scale',
+      'Bone marrow': 'Hypercellular, 3% blasts — chronic phase',
+    },
+    diagnosis: 'cml', disease: 'cml',
+    options: [
+      { med: 'imatinib', mg: 400, every: 24, n: 90, correct: true, outcome: 'Correct: imatinib locks the BCR-ABL kinase in its inactive conformation. Most patients reach a deep molecular response and a near-normal life expectancy — the first targeted cancer drug.' },
+      { med: 'cisplatin', mg: 100, every: 504, n: 4, correct: false, outcome: 'Crude and wrong: platinum damages the DNA of every dividing cell, with marrow suppression, nephrotoxicity and neuropathy, and no advantage over a targeted kinase inhibitor.' },
+      { med: 'hydroxyurea', mg: 1500, every: 24, n: 30, correct: false, outcome: 'Lowers the count quickly but does not touch the Philadelphia clone. It is a bridge, not a treatment.' },
+    ],
+    teaching: 'Find the driver mutation and block it. Monitor BCR-ABL1 transcripts to confirm the response.',
+  }),
+];

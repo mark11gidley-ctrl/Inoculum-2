@@ -2,8 +2,10 @@
 import { installCompare } from './ui/compare.js';
 import { installChemistry } from './ui/chemistry.js';
 import { installDiseases } from './ui/diseases.js';
+import { installPharmacy } from './ui/pharmacy.js';
+import { installDoctor } from './ui/doctor.js';
 
-const MODULES = [installCompare, installChemistry, installDiseases];
+const MODULES = [installCompare, installChemistry, installDiseases, installPharmacy, installDoctor];
 export function installModules(app, api) {
   app.tools = app.tools || [];
   for (const m of MODULES) m(app, api);

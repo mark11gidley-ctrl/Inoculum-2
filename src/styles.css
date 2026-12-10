@@ -151,3 +151,7 @@ table.t tr.diff td { background: rgba(246, 173, 85, 0.08); }
 .chemrow.sel { background: rgba(122, 162, 255, 0.14); border-radius: 6px; }
 .conclabel { font-variant-numeric: tabular-nums; font-size: 12px; min-width: 62px; text-align: right; }
 #envMini input[type=range] { width: 110px; }
+.card.pass { border-left: 3px solid #68d391; }
+.card.fail { border-left: 3px solid #fc8181; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.grid2 .btn { text-align: left; }
