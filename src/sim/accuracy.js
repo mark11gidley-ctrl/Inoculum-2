@@ -127,6 +127,35 @@ check('Gel electrophoresis: smaller DNA migrates farther', '500 bp > 5000 bp', (
 check('Disk diffusion: lower MIC gives a larger zone', 'zone(MIC 0.25) > zone(MIC 8)', () => { const a = M.zoneDiameterMM({ diskUg: 10, mic: 0.25 }), b = M.zoneDiameterMM({ diskUg: 10, mic: 8 }); return [a > b + 5, `${f(a, 0)} mm vs ${f(b, 0)} mm`]; });
 check('PCR: 30 cycles at 95% efficiency', '≈ 10⁸–10⁹-fold from 1 copy (before plateau)', () => { const c = M.pcrCopies(1, 30, 0.95, 1e15).at(-1); return [within(Math.log10(c), 8, 9.2), '10^' + f(Math.log10(c), 2)]; });
 
+// ---------- organisms (phase 2) ----------
+check('E. coli doubling time in rich medium at 37 °C', '≈ 20 min (17–25)', (reg) => {
+  const w = sim(reg, (w) => { w.env.setMedium('culture'); w.env.temp = 37; for (let i = 0; i < 20; i++) w.spawn('ecoli', 300 + i * 60, 1000); }, 3600, 2);
+  const n = w.cells.filter((c) => c.alive && c.type === 'ecoli').length; const td = 60 / Math.log2(n / 20);
+  return [within(td, 17, 25), `${n} cells after 60 min → doubling ${f(td)} min`];
+});
+check('Plant cell in distilled water: wall prevents lysis (turgid)', 'alive, V/V₀ ≤ 1.05', (reg) => {
+  const c = sim(reg, (w) => { w.env.setMedium('distilled'); w.env.temp = 22; w.spawn('onion', 500, 500); }, 600).cells[0];
+  return [c.alive && !c.lysed && c.vol <= 1.05, `alive=${c.alive}, V/V₀ ${f(c.vol, 2)}`];
+});
+check('Plant cell plasmolyses in strong salt (≈1200 mOsm)', 'protoplast V/V₀ < 0.7', (reg) => {
+  const c = sim(reg, (w) => { w.env.setMedium('distilled'); w.env.temp = 22; w.env.setOsm(1200); w.spawn('onion', 500, 500); }, 600).cells[0];
+  return [c.vol < 0.7, 'V/V₀ ' + f(c.vol, 2)];
+});
+check('Freshwater gill ionocyte copes in fresh water but not sea water', 'FW: V/V₀ ≈ 1; SW: shrinks', (reg) => {
+  const a = sim(reg, (w) => { w.env.setMedium('freshwater'); w.spawn('ionocyteFW', 500, 500); }, 300).cells[0];
+  const b = sim(reg, (w) => { w.env.setMedium('seawater'); w.spawn('ionocyteFW', 500, 500); }, 300).cells[0];
+  return [within(a.vol, 0.9, 1.1) && b.vol < 0.85, `fresh ${f(a.vol, 2)}, sea ${f(b.vol, 2)}`];
+});
+check('Squid giant axon resting potential in sea water', '≈ −60 to −70 mV', (reg) => {
+  const c = sim(reg, (w) => { w.env.setMedium('seawater'); w.spawn('squidAxon', 500, 500); }, 10).cells[0];
+  return [within(c.vm, -72, -55), f(c.vm) + ' mV'];
+});
+check('Bacteriophage T4 lyses E. coli in ≈25 min', 'host lysed, new phages released', (reg) => {
+  const w = sim(reg, (w) => { w.env.setMedium('culture'); w.env.temp = 37; w.spawn('ecoli', 500, 500); w.spawn('phage', 503, 500); }, 2400);
+  const e = w.cells.find((c) => c.type === 'ecoli' && c.lysed), ph = w.cells.filter((c) => c.type === 'phage' && c.alive).length;
+  return [!!e && ph >= 2, `lysed=${!!e}, phages=${ph}`];
+});
+
 export function runAccuracyChecks(reg) {
   return CHECKS.map((c) => {
     try { const [pass, got] = c.fn(reg); return { name: c.name, expected: c.expected, got, pass: !!pass }; }

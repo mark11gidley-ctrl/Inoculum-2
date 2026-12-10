@@ -59,10 +59,12 @@ export function updateCell(c, type, world, dt) {
     c.r = c.r0 * c.sizeF * Math.cbrt(c.vol);
     return;
   }
+  if (P.dead) { c.vm = 0; c.atp = 0; return; } // dead-at-maturity structural cells (xylem, sclerenchyma)
   const L = world.env.local(c.x, c.y);
   c.local = L;
   const fx = chemEffects(c, type, L, reg, blankEffects());
   c.fx = fx;
+  if (type.kingdomName === 'virus' || type.behaviors.includes('parasite')) { world.infection.particle(c, type, L, fx, dt); return; }
   if (world.cellHooks) for (const h of world.cellHooks) h(c, type, L, fx, dt, world);
   const kd = type.kingdomName;
   const Tf = tempFactor(L.temp, P);
@@ -97,7 +99,11 @@ export function updateCell(c, type, world, dt) {
     const os = P.osmo;
     let osmOut = L.osm;
     if (type.behaviors.includes('contractileVacuole') && c.atp > 0.3) osmOut = Math.max(osmOut, os.in0 * 0.95);
-    if (type.behaviors.includes('osmoregulate')) osmOut = os.in0 + (osmOut - os.in0) * 0.15 * (1 - atpF * 0.8);
+    if (type.behaviors.includes('osmoregulate')) {
+      // gill ionocytes are specialised: freshwater cells cannot cope with sea water and vice versa (acclimation takes days)
+      const wrong = type.behaviors.includes('ionUptake') && L.osm > 600 || type.behaviors.includes('ionSecrete') && L.osm < 120;
+      osmOut = os.in0 + (osmOut - os.in0) * (wrong ? 0.7 : 0.15 * (1 - atpF * 0.8));
+    }
     let Veq = boyleVantHoff(os.in0, osmOut, os.b);
     const pumpAct = isAnimal ? atpF * (1 - fx.pumpBlock) * Math.min(1.2, Tf) : 1;
     if (isAnimal) Veq *= 1 + 0.22 * (1 - pumpAct);
@@ -167,7 +173,7 @@ export function updateCell(c, type, world, dt) {
   }
 
   // ---------- infections ----------
-  if (c.infections.length) world.infection && world.infection.update(c, type, dt, fx);
+  if (c.infections.length) world.infection.update(c, type, dt, fx);
 
   // ---------- behaviours ----------
   behave(c, type, world, L, fx, dt, Tf);
@@ -201,7 +207,7 @@ function growMicrobe(c, type, world, L, fx, dt, Tf) {
 function advanceCycle(c, type, world, L, fx, dt, Tf) {
   const P = type.phys, cy = P.cycle;
   const cancer = c.flags.cancer;
-  const serum = world.env.mediumId === 'culture' || world.env.mediumId === 'plasma';
+  const serum = type.kingdomName !== 'animal' || world.env.mediumId === 'culture' || world.env.mediumId === 'plasma';
   const egf = fx.agonist.EGFR || 0;
   const activatedLymph = type.behaviors.includes('adaptive') ? c.flags.activated : true;
   if (c.phase === 'G1' || c.phase === 'G0') {

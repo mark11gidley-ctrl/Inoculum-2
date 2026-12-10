@@ -2,6 +2,7 @@
 import { Env } from './env.js';
 import { makeRng, clamp } from './models.js';
 import { initCell, updateCell, kill } from './cellsim.js';
+import { InfectionEngine } from './infection.js';
 
 class SpatialHash {
   constructor(cell = 40) { this.s = cell; this.map = new Map(); }
@@ -33,6 +34,7 @@ export class World {
     this.injuries = [];
     this.immune = { antibody: 0, cd8Active: false, memory: {} };
     this.births = 0; this.deaths = 0;
+    this.infection = new InfectionEngine(this);
   }
   on(ev, fn) { (this.listeners[ev] ||= []).push(fn); }
   emit(ev, data) { for (const f of this.listeners[ev] || []) f(data); }

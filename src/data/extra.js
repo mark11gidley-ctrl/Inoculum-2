@@ -1,5 +1,5 @@
 // Aggregates the optional registry modules (filled phase by phase).
-export const OTHER_CELLS = [];
+export { OTHER_CELLS } from './cells_other.js';
 export const CHEMICALS = [];
 export const MEDICINES = [];
 export const DISEASES = [];
