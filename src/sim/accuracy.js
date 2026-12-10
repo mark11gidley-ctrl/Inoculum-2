@@ -2,6 +2,7 @@
 import { World } from './world.js';
 import { DiseaseEngine } from './disease.js';
 import * as M from './models.js';
+import * as PH from './physics.js';
 import { MEDIA } from '../data/values.js';
 import { CODONS, GENES } from '../data/genetics.js';
 import { SKILLS, ACHIEVEMENTS } from '../data/skills.js';
@@ -648,6 +649,164 @@ check('Every preset scene builds without error and places cells', 'all presets r
     catch (e) { bad.push(s.id + ': ' + e.message); }
   }
   return [bad.length === 0, reg.scenarios.length + ' presets, ' + (bad.length ? bad.join('; ') : 'all build')];
+});
+
+
+// ---------- physics: fluids, Brownian motion, mechanics ----------
+check('Viscosity of water at 20 °C', '1.002 mPa·s', () => { const v = PH.waterViscosity(20) * 1000; return [within(v, 0.98, 1.02), f(v, 3) + ' mPa·s']; });
+check('Viscosity of water at 37 °C', '0.691 mPa·s', () => { const v = PH.waterViscosity(37) * 1000; return [within(v, 0.68, 0.70), f(v, 3) + ' mPa·s']; });
+check('Density of water at 4 °C is maximal', '999.97 kg/m³', () => {
+  const d4 = PH.waterDensity(4), d20 = PH.waterDensity(20), d0 = PH.waterDensity(0);
+  return [d4 > d20 && d4 > d0 && within(d4, 999.9, 1000.0), f(d4, 2) + ' kg/m³ at 4 °C vs ' + f(d20, 2) + ' at 20 °C'];
+});
+check('Plasma is about 1.7× as viscous as water', '1.1–1.35 mPa·s at 37 °C', () => {
+  const v = PH.mediumViscosity('plasma', 37) * 1000; return [within(v, 1.1, 1.35), f(v, 3) + ' mPa·s'];
+});
+check('Stokes drag on a 5 µm-radius cell in water at 37 °C', '≈ 0.065 pN per µm/s', () => {
+  const d = PH.stokesDrag(5, PH.waterViscosity(37)); return [within(d, 0.06, 0.07), f(d, 4) + ' pN/(µm/s)'];
+});
+check('Brownian D of a 0.5 µm-radius bead in water at 20 °C', '0.43 µm²/s (Perrin)', () => {
+  const D = PH.brownianD(0.5, PH.waterViscosity(20), 20); return [within(D, 0.40, 0.46), f(D, 3) + ' µm²/s'];
+});
+check('Brownian D of a 10 µm cell is a hundredth of a 0.1 µm virion', 'D ∝ 1/r', () => {
+  const big = PH.brownianD(5, PH.waterViscosity(37), 37), small = PH.brownianD(0.05, PH.waterViscosity(37), 37);
+  return [Math.abs(small / big - 100) < 2, 'virion ' + f(small, 2) + ' vs cell ' + f(big, 3) + ' µm²/s (ratio ' + f(small / big, 1) + ')'];
+});
+check('Mean square displacement grows linearly with time', '⟨x²⟩ = 2Dt', () => {
+  const D = 1, a = PH.rmsDisplacement(D, 1), b = PH.rmsDisplacement(D, 4);
+  return [Math.abs(b / a - 2) < 0.01, '4× the time gives ' + f(b / a, 3) + '× the distance'];
+});
+check('Red cell sedimentation in plasma at 1 g', 'inside the normal ESR, 0–15 mm/h', () => {
+  const eta = PH.mediumViscosity('plasma', 37);
+  const v = PH.sedimentationVelocity(3.9, 1098, PH.mediumDensity('plasma', 37), eta) * 3.6;
+  return [within(v, 1, 15), f(v, 2) + ' mm/h'];
+});
+check('Adipocytes float and red cells sink', 'density either side of plasma', (reg) => {
+  const eta = PH.mediumViscosity('plasma', 37), rho = PH.mediumDensity('plasma', 37);
+  const fat = PH.sedimentationVelocity(50, PH.cellDensity('adipocyte'), rho, eta);
+  const rbc = PH.sedimentationVelocity(3.9, PH.cellDensity('rbc'), rho, eta);
+  return [fat < 0 && rbc > 0, 'adipocyte ' + f(fat, 1) + ' µm/s (up), red cell ' + f(rbc, 2) + ' µm/s (down)'];
+});
+check('Centrifuge: 3000 rpm at 10 cm', '≈ 1006 × g', () => { const g = PH.centrifugalG(3000, 10); return [within(g, 950, 1060), f(g, 0) + ' × g']; });
+check('Ribosomes need an ultracentrifuge, cells do not', '100 000 × g versus 500 × g', () => {
+  const eta = PH.waterViscosity(4), rho = 1000, tube = 40000;
+  const cellT = tube / PH.sedimentationVelocity(5, 1060, rho, eta, 500) / 60;
+  const riboT = tube / PH.sedimentationVelocity(0.013, 1600, rho, eta, 500) / 60;
+  const riboFast = tube / PH.sedimentationVelocity(0.013, 1600, rho, eta, 100000) / 60;
+  return [cellT < 10 && riboT > 1000 && riboFast < 200, 'at 500 g: cells ' + f(cellT, 1) + ' min, ribosomes ' + f(riboT, 0) + ' min; at 100 000 g ribosomes ' + f(riboFast, 0) + ' min'];
+});
+check('E. coli swims at Reynolds number 10⁻⁵', 'viscosity completely dominates', () => {
+  const Re = PH.reynolds(1, 30, 1000, PH.waterViscosity(37));
+  return [Re > 1e-6 && Re < 1e-4, Re.toExponential(2)];
+});
+check('A bacterium coasts less than an atom\'s width', 'inertia is irrelevant at cell scale', () => {
+  const tau = PH.coastingTime(0.5, 1105, PH.waterViscosity(37));
+  const dist = 30 * tau * 1e4; // Å
+  return [dist < 1, f(dist, 4) + ' Å in ' + (tau * 1e9).toFixed(1) + ' ns'];
+});
+check('Swimming beats diffusion for a paramecium but not for a virion', 'Péclet number crosses 1 with size', () => {
+  const eta = PH.waterViscosity(37);
+  const para = PH.peclet(1000, 120, PH.brownianD(60, eta, 37));
+  const vir = PH.peclet(0, 0.1, PH.brownianD(0.05, eta, 37));
+  const coli = PH.peclet(30, 1, PH.brownianD(0.5, eta, 37));
+  return [para > 1 && coli > 1 && vir < 1, 'paramecium Pe ' + f(para, 0) + ', E. coli ' + f(coli, 1) + ', virion cannot swim at all'];
+});
+check('Poiseuille profile is parabolic with no slip at the wall', 'v=0 at wall, max at centre', () => {
+  const mid = PH.poiseuilleProfile(0, 10), half = PH.poiseuilleProfile(5, 10), wall = PH.poiseuilleProfile(10, 10);
+  return [mid === 1 && Math.abs(half - 0.75) < 1e-9 && wall === 0, 'centre 1.00, half-radius ' + f(half, 2) + ', wall ' + f(wall, 2)];
+});
+check('Wall shear stress in a capillary', '1–2 Pa with blood viscosity', () => {
+  const tau = PH.wallShearStress(1000, 4, PH.mediumViscosity('blood', 37));
+  return [within(tau, 1, 2.5), f(tau, 2) + ' Pa'];
+});
+check('Shear force on an adherent leukocyte at 1 Pa', '≈ 500 pN, needing several integrin bonds', () => {
+  const F = PH.shearForceOnCell(4, 1);
+  return [within(F, 400, 600) && F / PH.BOND_FORCE.integrin > 3, f(F, 0) + ' pN = ' + f(F / PH.BOND_FORCE.integrin, 1) + ' integrin bonds'];
+});
+check('Platelet-activating shear rate', '≈ 5000 /s in a stenosis', () => {
+  const g = PH.shearRate(5, PH.mediumViscosity('blood', 37));
+  return [within(g, 1000, 20000), f(g, 0) + ' /s at 5 Pa'];
+});
+check('Bell model: load shortens a bond exponentially', 'selectin 1 s unloaded, far less under force', () => {
+  const l0 = PH.bondLifetime(1, 0, 0.05), l100 = PH.bondLifetime(1, 100, 0.05);
+  return [Math.abs(l0 - 1) < 0.01 && l100 < l0 * 0.5, 'unloaded ' + f(l0, 2) + ' s, at 100 pN ' + f(l100, 3) + ' s'];
+});
+check('Integrins hold a hundred times longer than selectins', 'k₀ 0.01 versus 1 /s', () => {
+  const sel = PH.bondLifetime(1, 20, 0.05), integ = PH.bondLifetime(0.01, 20, 0.05);
+  return [integ / sel > 50, 'selectin ' + f(sel, 3) + ' s, integrin ' + f(integ, 1) + ' s'];
+});
+check('Osmotic pressure of plasma', '≈ 770 kPa, about 7.6 atmospheres', () => {
+  const p = PH.osmoticPressure(300, 37);
+  return [within(p, 740, 800), f(p, 0) + ' kPa = ' + f(p / 101.3, 1) + ' atm'];
+});
+check('A red cell lyses at about 1.6× its volume', 'membrane tears at 3–4% area strain', () => {
+  const ok = PH.willLyse(1.5), notYet = PH.willLyse(1.03);
+  const strain = PH.areaStrain(1.6);
+  return [ok && !notYet && strain > 0.035, '1.03× survives, 1.5× lyses; at 1.6× the strain is ' + (strain * 100).toFixed(1) + '%'];
+});
+check('Laplace pressure rises as a cell gets smaller', 'ΔP = 2γ/r', () => {
+  const big = PH.laplacePressure(0.035, 10), small = PH.laplacePressure(0.035, 1);
+  return [Math.abs(small / big - 10) < 0.01, '10 µm cell ' + f(big, 1) + ' Pa, 1 µm cell ' + f(small, 1) + ' Pa'];
+});
+check('Cell stiffness spans four orders of magnitude', 'red cell 26 Pa to E. coli 15 MPa', () => {
+  const soft = PH.cellStiffness('rbc'), hard = PH.cellStiffness('ecoli');
+  return [hard / soft > 1e5, 'red cell ' + soft + ' Pa, E. coli ' + (hard / 1e6) + ' MPa'];
+});
+check('Diffusion is fast in a cell and hopeless across a millimetre', 't = x²/2D', () => {
+  const inCell = PH.diffusionTime(10, 600), across = PH.diffusionTime(1000, 600);
+  return [inCell < 0.2 && across > 600, '10 µm in ' + f(inCell, 3) + ' s, 1 mm in ' + f(across / 60, 1) + ' min'];
+});
+check('Stokes–Einstein: warming 20 → 37 °C speeds diffusion by half', 'D ∝ T/η', () => {
+  const ratio = PH.diffusionAtTemp(600, 37, PH.waterViscosity(37), 20, PH.waterViscosity(20)) / 600;
+  return [within(ratio, 1.4, 1.7), f(ratio, 3) + '×'];
+});
+check('Krogh oxygen penetration into working tissue', '100–250 µm', () => {
+  const L = PH.kroghPenetration(95);
+  return [within(L, 100, 250), f(L, 0) + ' µm'];
+});
+check('Berg–Purcell: 1% receptor coverage captures half the diffusion limit', 'f = Ns/(Ns+πR)', () => {
+  const eff = PH.receptorEfficiency(3200, 0.005, 5);
+  return [within(eff, 0.4, 0.6), (eff * 100).toFixed(0) + '% of the perfect-absorber rate'];
+});
+check('Only a millionth of a cell\'s ions move during an action potential', 'charge for 100 mV on a 10 µm cell', () => {
+  const ions = PH.chargeForDeltaV(5, 100);
+  const totalK = 140e-3 * 6.022e23 * (4 / 3 * Math.PI * (5e-6) ** 3) * 1000; // K+ ions in the cell
+  return [ions / totalK < 1e-4, ions.toExponential(2) + ' ions moved of ' + totalK.toExponential(2) + ' K⁺ present'];
+});
+check('A dense cluster of respiring cells digs its own hypoxic core', 'oxygen grid, not an assumption', (reg) => {
+  const w = new World(reg, { seed: 11, size: 600 });
+  w.maxCells = 3000; w.env.setMedium('culture'); w.env.o2Field();
+  const rng = M.makeRng(4);
+  for (let i = 0; i < 400; i++) { const a = rng() * 6.283, d = Math.sqrt(rng()) * 110; w.spawn('cardiomyocyte', 300 + Math.cos(a) * d, 300 + Math.sin(a) * d, { fixed: true }); }
+  for (let i = 0; i < 600; i++) w.step(1);
+  const centre = w.env.localO2(300, 300), edge = w.env.localO2(570, 300);
+  return [centre < edge * 0.6 && centre < 40, 'centre ' + f(centre, 1) + ' mmHg, edge ' + f(edge, 1) + ' mmHg'];
+});
+check('Arterial shear sweeps weakly adherent cells away', 'Goldman force beats the bonds', (reg) => {
+  const w = new World(reg, { seed: 12 });
+  w.env.setMedium('plasma');
+  for (let i = 0; i < 20; i++) w.spawn('macrophage', 600 + i * 40, 1000);
+  w.flow = { y: 1000, r: 50, v: 60000 }; // ≈6 cm/s, arterial
+  for (let i = 0; i < 30; i++) w.step(1);
+  const det = w.cells.filter((c) => c.detached).length;
+  w.flow = null;
+  return [det > 0 && w.shearPa > 1, det + ' of 20 swept off at ' + f(w.shearPa, 2) + ' Pa wall shear'];
+});
+check('Brownian motion moves a virion but not a hepatocyte', 'size decides whether jitter matters', (reg) => {
+  const w = new World(reg, { seed: 13 });
+  w.env.setMedium('culture');
+  const v = w.spawn('influenza', 1000, 1000), hep = w.spawn('hepatocyte', 1400, 1000);
+  const v0 = { x: v.x, y: v.y }, h0 = { x: hep.x, y: hep.y };
+  for (let i = 0; i < 60; i++) w.step(1);
+  const dv = Math.hypot(v.x - v0.x, v.y - v0.y), dh = Math.hypot(hep.x - h0.x, hep.y - h0.y);
+  return [dv > dh * 3, 'virion wandered ' + f(dv, 2) + ' µm, hepatocyte ' + f(dh, 2) + ' µm in 60 s'];
+});
+check('Every cell type has a physical description', 'density, stiffness, mass and adhesion', (reg) => {
+  const bad = reg.cells.filter((t) => {
+    const p = PH.cellPhysicalProps(t);
+    return !(p.density > 800 && p.density < 1800) || !(p.stiffnessPa > 0) || !(p.massPg > 0) || !(p.adhesion >= 0 && p.adhesion <= 1);
+  });
+  return [bad.length === 0, reg.cells.length + ' cell types, ' + bad.length + ' without usable physical properties'];
 });
 
 export function runAccuracyChecks(reg) {

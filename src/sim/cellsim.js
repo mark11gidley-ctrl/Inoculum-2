@@ -91,6 +91,13 @@ export function updateCell(c, type, world, dt) {
     if (P.photo && L.light > 0) supply = Math.max(supply, Math.min(1.1, L.light / 200));
     const target = clamp(supply, 0, 1.15);
     c.atp += (target - c.atp) * (1 - Math.exp(-dt / (P.atpTau ?? 90)));
+    // Oxygen actually leaves the medium: 5 × 10⁻¹⁷ mol/s per cell (BioNumbers 111474), which
+    // for the grid square and fill depth works out at env.o2PerCell mmHg/s. Dense clusters
+    // therefore dig their own hypoxic core and switch to glycolysis — nothing assumes it.
+    if (P.mito && world.env.o2On && fx.ox > 0 && c.alive) {
+      const demand = o2f * fx.ox * (1 - fx.uncouple * 0.5) * (P.o2Use ?? 1) * ((c.r || 5) / 7) ** 2;
+      if (demand > 0) world.env.consumeO2(c.x, c.y, demand * world.env.o2PerCell * dt);
+    }
   }
   const atpF = clamp(c.atp / 0.6, 0, 1);
 

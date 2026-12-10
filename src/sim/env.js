@@ -1,6 +1,7 @@
 // Environment: medium chemistry + 2D concentration grids for added chemicals (Fick diffusion).
 import { MEDIA } from '../data/values.js';
 import { gaussianBlur2D, diffusionSigma, solvePH, acidForPH, clamp } from './models.js';
+import { waterViscosity, diffusionAtTemp, mediumViscosity, o2DropPerCell, o2SurfaceExchange } from './physics.js';
 
 export class Env {
   constructor(size = 2000, n = 48, chemLookup = () => null) {
@@ -12,6 +13,16 @@ export class Env {
     this.light = 0; // µmol photons m⁻² s⁻¹ (PAR)
     this.setMedium('culture');
     this.acidGrid = null; this.pHGrid = null; this.dirtyPH = true;
+    // Oxygen field, mmHg. Dissolved O₂ diffuses at 2000 µm²/s in water (BioNumbers 104440)
+    // and is replenished from the gas phase at the surface. Cells consume it, so a dense
+    // cluster digs its own hypoxic core — the Krogh problem, solved by the grid rather than
+    // assumed. o2Supply is the surface exchange rate, 1/s.
+    // depthUm is how deep the dish is filled: a thin film re-equilibrates with the air in
+    // seconds, a 2 mm static dish takes about 15 minutes (k = 2D/L²).
+    this.depthUm = 2000;
+    this.o2grid = null; this.o2On = true;
+    this.o2Supply = o2SurfaceExchange(this.depthUm);
+    this.o2PerCell = o2DropPerCell(this.dx, this.depthUm);
   }
   setMedium(id) {
     const m = MEDIA[id] || MEDIA.culture;
@@ -19,6 +30,51 @@ export class Env {
     this.m = { ...m };
     this.temp = m.temp; this.pco2 = m.pco2; this.o2 = m.o2; this.glucose = m.glucose; this.acid = 0; this.osmExtra = 0;
     this.dirtyPH = true;
+  }
+  // ---------- oxygen field ----------
+  o2Field() {
+    if (!this.o2grid) { this.o2grid = new Float32Array(this.n * this.n); this.o2grid.fill(this.o2); }
+    return this.o2grid;
+  }
+  setDepth(um) {
+    this.depthUm = Math.max(20, um);
+    this.o2Supply = o2SurfaceExchange(this.depthUm);
+    this.o2PerCell = o2DropPerCell(this.dx, this.depthUm);
+  }
+  resetO2() { if (this.o2grid) this.o2grid.fill(this.o2); }
+  // Local PO₂ in mmHg at a point.
+  localO2(x, y) {
+    if (!this.o2On || !this.o2grid) return this.o2;
+    const n = this.n;
+    const fx = clamp(x / this.dx - 0.5, 0, n - 1.001), fy = clamp(y / this.dx - 0.5, 0, n - 1.001);
+    const i = fx | 0, j = fy | 0, tx = fx - i, ty = fy - j;
+    const g = this.o2grid;
+    const a = g[j * n + i], b = g[j * n + i + 1], c = g[(j + 1) * n + i], d = g[(j + 1) * n + i + 1];
+    return Math.max(0, (a * (1 - tx) + b * tx) * (1 - ty) + (c * (1 - tx) + d * tx) * ty);
+  }
+  // Remove oxygen at a point. mmHgPerS is the cell's consumption spread over one grid square.
+  consumeO2(x, y, mmHg) {
+    if (!this.o2On) return;
+    const g = this.o2Field(), n = this.n;
+    const i = clamp(Math.floor(x / this.dx), 0, n - 1), j = clamp(Math.floor(y / this.dx), 0, n - 1);
+    const k = j * n + i;
+    g[k] = Math.max(0, g[k] - mmHg);
+  }
+  stepO2(dt) {
+    if (!this.o2On || !this.o2grid || dt <= 0) return;
+    const g = this.o2grid;
+    const D = diffusionAtTemp(2000, this.temp, mediumViscosity(this.mediumId, this.temp), 25, waterViscosity(25));
+    gaussianBlur2D(g, this.n, this.n, diffusionSigma(D, dt, this.dx), this.tmp);
+    const f = Math.exp(-this.o2Supply * dt), target = this.o2;
+    for (let i = 0; i < g.length; i++) g[i] = target + (g[i] - target) * f;
+  }
+  meanO2() { if (!this.o2grid) return this.o2; let s = 0; for (const v of this.o2grid) s += v; return s / this.o2grid.length; }
+  minO2() { if (!this.o2grid) return this.o2; let m = Infinity; for (const v of this.o2grid) if (v < m) m = v; return m; }
+  o2HeatBytes() {
+    const n = this.n, out = new Uint8Array(n * n);
+    const g = this.o2grid; if (!g) { out.fill(255); return out; }
+    for (let i = 0; i < g.length; i++) out[i] = clamp((g[i] / 160) * 255, 0, 255);
+    return out;
   }
   // ---------- global readouts ----------
   get pH() { return solvePH(this.m.hco3, this.pco2, this.m.pi, this.acid); }
@@ -61,7 +117,7 @@ export class Env {
   max(id) { const g = this.grids.get(id); if (!g) return 0; let s = 0; for (const v of g) if (v > s) s = v; return s; }
   // Local conditions at a point (all ions mM, osm mOsm/L, glucose mM)
   local(x, y) {
-    const L = { temp: this.temp, o2: this.o2, glucose: this.glucose, nao: this.m.na, ko: this.m.k, clo: this.m.cl, cao: this.m.ca, osm: this.osm, light: this.light, acid: this.acid, chems: null };
+    const L = { temp: this.temp, o2: this.o2On && this.o2grid ? this.localO2(x, y) : this.o2, glucose: this.glucose, nao: this.m.na, ko: this.m.k, clo: this.m.cl, cao: this.m.ca, osm: this.osm, light: this.light, acid: this.acid, chems: null };
     if (this.grids.size) {
       L.chems = {};
       let addAcid = 0, buf = 0;
@@ -85,9 +141,13 @@ export class Env {
   }
   step(dt) {
     if (dt <= 0) return;
+    this.stepO2(dt);
+    // Stokes–Einstein: tabulated D values are for water at 25 °C, so they scale with T/η.
+    // Chilling to 4 °C halves diffusion; a viscous medium slows it much further.
+    const eta = mediumViscosity(this.mediumId, this.temp);
     for (const [id, g] of this.grids) {
       const info = this.chemLookup(id) || {};
-      const D = info.D ?? 500; // µm²/s
+      const D = diffusionAtTemp(info.D ?? 500, this.temp, eta, 25, waterViscosity(25)); // µm²/s
       gaussianBlur2D(g, this.n, this.n, diffusionSigma(D, dt, this.dx), this.tmp);
       const hl = info.halfLife ?? Infinity;
       let k = (isFinite(hl) ? Math.LN2 / hl : 0) + this.perfusion;
@@ -111,10 +171,11 @@ export class Env {
   }
   serialize() {
     const grids = {}; for (const [k, g] of this.grids) grids[k] = Array.from(g, (v) => +v.toExponential(4));
-    return { mediumId: this.mediumId, temp: this.temp, pco2: this.pco2, o2: this.o2, glucose: this.glucose, acid: this.acid, osmExtra: this.osmExtra, light: this.light, perfusion: this.perfusion, grids };
+    return { mediumId: this.mediumId, depthUm: this.depthUm, temp: this.temp, pco2: this.pco2, o2: this.o2, glucose: this.glucose, acid: this.acid, osmExtra: this.osmExtra, light: this.light, perfusion: this.perfusion, grids };
   }
   load(s) {
     this.setMedium(s.mediumId);
+    if (s.depthUm) this.setDepth(s.depthUm);
     Object.assign(this, { temp: s.temp, pco2: s.pco2, o2: s.o2, glucose: s.glucose, acid: s.acid, osmExtra: s.osmExtra, light: s.light, perfusion: s.perfusion });
     this.grids.clear();
     for (const [k, arr] of Object.entries(s.grids || {})) this.grids.set(k, Float32Array.from(arr));

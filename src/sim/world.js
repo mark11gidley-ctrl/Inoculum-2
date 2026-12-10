@@ -3,6 +3,7 @@ import { Env } from './env.js';
 import { makeRng, clamp } from './models.js';
 import { initCell, updateCell, kill } from './cellsim.js';
 import { InfectionEngine } from './infection.js';
+import * as PH from './physics.js';
 
 class SpatialHash {
   constructor(cell = 40) { this.s = cell; this.map = new Map(); }
@@ -33,6 +34,12 @@ export class World {
     this.flow = null; // {x?, y, r, v} vessel flow band
     this.injuries = [];
     this.immune = { antibody: 0, cd8Active: false, memory: {} };
+    // physics: real fluid mechanics. gravity 0 = horizontal dish seen from above (the default),
+    // 1 = one g pulling down the screen, higher values model a centrifuge.
+    this.physicsOn = true;
+    this.gravityG = 0; this.brownian = true; this.adhesionOn = true;
+    this.propsCache = new Map();
+    this.shearPa = 0; this.lastDetach = 0;
     this.births = 0; this.deaths = 0;
     this.engulfs = 0; this.ctlKills = 0; this.spikes = 0; this.beats = 0; this.lastDeathMode = null;
     this.infection = new InfectionEngine(this);
@@ -149,12 +156,80 @@ export class World {
       this.particles.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, size: size * (0.5 + this.rng()), r: color[0], g: color[1], b: color[2], a0: 0.9, a: 0.9, life: 1.5 + this.rng() * 1.5, maxLife: 3 });
     }
   }
+  // Physical properties of a cell type, computed once and cached.
+  props(type) {
+    let p = this.propsCache.get(type.id);
+    if (!p) { p = PH.cellPhysicalProps(type); this.propsCache.set(type.id, p); }
+    return p;
+  }
+  // Fluid state of the dish right now.
+  fluid() {
+    const eta = PH.mediumViscosity(this.env.mediumId, this.env.temp);
+    return { eta, rho: PH.mediumDensity(this.env.mediumId, this.env.temp), temp: this.env.temp };
+  }
+  // Readouts for the physics panel: Reynolds number, Brownian step, settling rate and shear.
+  physicsReport(cell) {
+    const F = this.fluid();
+    const c = cell || this.cells.find((x) => x.alive);
+    if (!c) return { fluid: F };
+    const t = this.typeOf(c), p = this.props(t);
+    const r = Math.max(0.05, c.r || p.radiusUm);
+    const speed = Math.hypot(c.vx || 0, c.vy || 0);
+    const D = PH.brownianD(r, F.eta, F.temp);
+    return {
+      fluid: F, typeId: t.id, radiusUm: r, speedUmS: speed,
+      dragPnPerUmS: PH.stokesDrag(r, F.eta),
+      reynolds: PH.reynolds(r * 2, Math.max(speed, 1e-6), F.rho, F.eta),
+      coastingS: PH.coastingTime(r, p.density, F.eta),
+      brownianD: D, brownianPerSecond: PH.rmsDisplacement(D, 1),
+      settleUmS: PH.sedimentationVelocity(r, p.density, F.rho, F.eta, Math.max(this.gravityG, 1)),
+      pecletSwim: PH.peclet(Math.max(speed, 1e-6), r * 2, D),
+      shearPa: this.shearPa,
+      shearForcePn: PH.shearForceOnCell(r, this.shearPa),
+      stiffnessPa: p.stiffnessPa, massPg: p.massPg, volumeFl: p.volumeFl,
+      cortexPa: p.cortexTensionMnM ? PH.laplacePressure(p.cortexTensionMnM, r) : 0,
+    };
+  }
   physics(dt) {
     const S = this.size, mdt = Math.min(dt, 2);
+    const F = this.fluid();
+    // Wall shear stress of the current flow band (Poiseuille: τ = 2η·vmax/R).
+    this.shearPa = this.flow ? PH.wallShearStress(Math.abs(this.flow.v), this.flow.r, F.eta) : 0;
     for (const c of this.cells) {
       if (c.fixed || !c.alive && c.deathMode === 'fixed') continue;
+      const type = this.typeOf(c);
+      const p = type ? this.props(type) : null;
+      const r = Math.max(0.05, c.r || (p ? p.radiusUm : 5));
       let mx = c.vx * mdt, my = c.vy * mdt;
-      if (this.flow && Math.abs(c.y - this.flow.y) < this.flow.r) { const u = 1 - ((c.y - this.flow.y) / this.flow.r) ** 2; mx += this.flow.v * u * mdt; }
+      if (this.physicsOn && p) {
+        // Brownian motion: √(2D·dt) per axis, with D from Stokes–Einstein. Submicron cells
+        // and virions jitter visibly; a 20 µm cell barely moves.
+        if (this.brownian) {
+          const D = PH.brownianD(r, F.eta, F.temp);
+          if (D > 0.02) {
+            const sd = PH.rmsDisplacement(D, mdt);
+            mx += (this.rng() * 2 - 1) * sd * 1.732;
+            my += (this.rng() * 2 - 1) * sd * 1.732;
+          }
+        }
+        // Gravity and buoyancy: Stokes settling. Zero in a dish viewed from above,
+        // one g in a vertical tube, thousands in a centrifuge.
+        if (this.gravityG > 0) {
+          const vs = PH.sedimentationVelocity(r, p.density, F.rho, F.eta, this.gravityG);
+          my += vs * mdt;
+        }
+      }
+      if (this.flow && Math.abs(c.y - this.flow.y) < this.flow.r) {
+        const u = PH.poiseuilleProfile(c.y - this.flow.y, this.flow.r);
+        mx += this.flow.v * u * mdt;
+        // Shear detaches adherent cells once the hydrodynamic force beats their bonds
+        // (Goldman: F ≈ 32r²τ; one integrin bond holds ≈90 pN).
+        if (this.physicsOn && p && !c.detached && p.adhesion > 0 && !c.fixed) {
+          const f = PH.shearForceOnCell(r, this.shearPa * u);
+          const hold = PH.BOND_FORCE.integrin * (6 + 40 * p.adhesion);
+          if (f > hold) { c.detached = true; this.lastDetach = this.time; }
+        }
+      }
       const lim = Math.max(30, c.r);
       const m = Math.hypot(mx, my); if (m > lim) { mx *= lim / m; my *= lim / m; }
       c.x += mx; c.y += my;
@@ -166,20 +241,38 @@ export class World {
       if (c.x < c.r) { c.x = c.r; c.heading = Math.PI - c.heading; } if (c.x > S - c.r) { c.x = S - c.r; c.heading = Math.PI - c.heading; }
       if (c.y < c.r) { c.y = c.r; c.heading = -c.heading; } if (c.y > S - c.r) { c.y = S - c.r; c.heading = -c.heading; }
     }
-    // soft-body overlap resolution
+    // Contact mechanics. Overlap is resolved with a stiffness-weighted push: a walled
+    // bacterium or a plant cell barely deforms, a red cell gives way easily (AFM moduli
+    // span 26 Pa for a red cell to 15 MPa for E. coli). Cells of an adhesive type that are
+    // just touching are also pulled together, which is what makes epithelia form sheets.
     for (const c of this.cells) {
       if (c.fixed || c.r < 0.3) continue;
-      this.query(c.x, c.y, c.r * 2 + 4, (o) => {
+      const ct = this.typeOf(c), cp = ct ? this.props(ct) : null;
+      const reach = c.r * 2 + 4 + (cp && this.adhesionOn ? c.r * 0.6 : 0);
+      this.query(c.x, c.y, reach, (o) => {
         if (o === c || o.r < 0.3) return;
         const dx = c.x - o.x, dy = c.y - o.y, d = Math.hypot(dx, dy) || 0.01;
         const minD = (c.r + o.r) * 0.85;
         if (d < minD) {
-          const push = (minD - d) * (o.fixed ? 0.5 : 0.25);
+          let share = 0.25;
+          if (this.physicsOn && cp) {
+            const ot = this.typeOf(o), op = ot ? this.props(ot) : null;
+            // the softer cell yields more: share ∝ E_other/(E_self+E_other)
+            if (op) share = 0.5 * op.stiffnessPa / (cp.stiffnessPa + op.stiffnessPa);
+          }
+          const push = (minD - d) * (o.fixed ? share * 2 : share);
           c.x += (dx / d) * push; c.y += (dy / d) * push;
+        } else if (this.physicsOn && this.adhesionOn && cp && cp.adhesion > 0.3 && !c.detached && c.alive && o.alive) {
+          const ot = this.typeOf(o);
+          if (ot && ot.group === ct.group && d < minD * 1.35) {
+            const pull = (d - minD) * 0.04 * cp.adhesion * (this.adhesionStrengthOf(ot) || 0.3);
+            c.x -= (dx / d) * pull; c.y -= (dy / d) * pull;
+          }
         }
       });
     }
   }
+  adhesionStrengthOf(type) { return this.props(type).adhesion; }
   injuryNear(c) { for (const j of this.injuries) if (Math.hypot(c.x - j.x, c.y - j.y) < j.r) return 1; return 0; }
   counts() {
     const live = {}, dead = {};

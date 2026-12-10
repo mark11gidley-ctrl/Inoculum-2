@@ -4,6 +4,13 @@ const n = (id, name, cost, desc, unlocks = {}) => ({ id, name, cost, desc, unloc
 const a = (id, name, desc, test, xp = 60) => ({ id, name, desc, test, xp });
 
 export const SKILLS2 = [
+  s('biophysics', 'Biophysics', '📐', [
+    n('bp1', 'Fluids and drag', 0, 'Viscosity, Stokes drag and why cell scale has no inertia.', { tools: ['phys-dish', 'phys-swimming'] }),
+    n('bp2', 'Brownian motion', 90, 'Stokes–Einstein diffusion, mean square displacement and sedimentation.', { tools: ['phys-brownian', 'phys-sediment'] }),
+    n('bp3', 'Flow and shear', 160, 'Poiseuille profiles, wall shear stress and bond rupture under load.', { tools: ['phys-flow', 'phys-adhesion'] }),
+    n('bp4', 'Membrane mechanics', 230, 'Osmotic pressure, area strain and the limits of a bilayer.', { tools: ['phys-membrane'] }),
+    n('bp5', 'Transport limits', 300, 'Diffusion times, the Berg–Purcell limit and the Krogh radius.', { tools: ['phys-diffusion'], cells: ['proximalTubule', 'cornealEndothelium'] }),
+  ]),
   s('pathways', 'Metabolism & Signalling', '🔥', [
     n('pw1', 'Energy metabolism', 0, 'Glycolysis, the citric acid cycle and where the ATP actually comes from.', { tools: ['path-glycolysis', 'path-tca'] }),
     n('pw2', 'Chemiosmosis', 80, 'The respiratory chain, the proton-motive force and uncouplers.', { tools: ['path-etc'], chems: ['fccp', 'antimycin'] }),
@@ -28,6 +35,12 @@ export const SKILLS2 = [
 ];
 
 export const ACHIEVEMENTS2 = [
+  a('ac-biophysicist', 'Biophysicist', 'Use all eight physics benches.', (app) => ['dish', 'flow', 'brownian', 'sediment', 'membrane', 'diffusion', 'adhesion', 'swimming'].every((t) => app.visited?.has('phys-' + t))),
+  a('ac-hypoxia', 'Krogh\'s problem', 'Drive the lowest oxygen tension in the dish below 10 mmHg.', (app) => app.world.env.minO2() < 10),
+  a('ac-centrifuge', 'Spun down', 'Run the dish at 10 g or more.', (app) => app.world.gravityG >= 10),
+  a('ac-nephron', 'Nephron builder', 'Have every kidney cell type in the dish at once.', (app) => ['podocyte', 'mesangial', 'juxtaglomerular', 'maculaDensa', 'proximalTubule', 'collectingDuct', 'intercalated', 'urothelial'].every((id) => app.world.cells.some((c) => c.alive && c.type === id))),
+  a('ac-retina', 'Retina in order', 'Have pigment epithelium, a photoreceptor, a bipolar cell and Müller glia together.', (app) => ['retinalPigment', 'bipolarNeuron', 'mullerGlia'].every((id) => app.world.cells.some((c) => c.alive && c.type === id)) && app.world.cells.some((c) => c.alive && (c.type === 'rod' || c.type === 'cone'))),
+  a('ac-alllines', 'Seven immortal lines', 'Grow all seven cell lines at once.', (app) => ['hela', 'hek293', 'cho', 'nih3t3', 'jurkat', 'mcf7', 'a549'].every((id) => app.world.cells.some((c) => c.alive && c.type === id))),
   a('ac-pathways', 'Metabolic cartographer', 'Open every metabolic pathway.', (app) => ['glycolysis', 'tca', 'etc', 'ppp', 'betaox', 'urea'].every((p) => app.visited?.has('path-' + p))),
   a('ac-signalling', 'Signal reader', 'Open every signalling pathway.', (app) => ['gpcr', 'mapk', 'apoptosis', 'insulinsig', 'apotential'].every((p) => app.visited?.has('path-' + p))),
   a('ac-ecologist', 'Ecologist', 'Run all six ecology models.', (app) => ['predprey', 'chemostat', 'quorum', 'resistance', 'nitrogen', 'microbiome'].every((p) => app.visited?.has('eco-' + p))),

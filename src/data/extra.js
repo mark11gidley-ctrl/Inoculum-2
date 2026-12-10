@@ -1,6 +1,7 @@
 // Aggregates the optional registry modules (filled phase by phase).
 export { OTHER_CELLS } from './cells_other.js';
 export { MORE_CELLS } from './cells_more.js';
+export { MORE_CELLS2 } from './cells_more2.js';
 import { CHEMICALS as CHEM1 } from './chemicals.js';
 import { CHEMICALS2 } from './chemicals2.js';
 export const CHEMICALS = [...CHEM1, ...CHEMICALS2];
@@ -17,7 +18,8 @@ export { SKILLS } from './skills.js';
 export { CHALLENGES, QUIZZES } from './challenges.js';
 import { SCENARIOS as SC1 } from './scenarios.js';
 import { SCENARIOS2 } from './scenarios2.js';
-export const SCENARIOS = [...SC1, ...SCENARIOS2];
+import { SCENARIOS3 } from './scenarios3.js';
+export const SCENARIOS = [...SC1, ...SCENARIOS2, ...SCENARIOS3];
 import { CASES as CA1 } from './cases.js';
 import { CASES2 } from './cases2.js';
 export const CASES = [...CA1, ...CASES2];

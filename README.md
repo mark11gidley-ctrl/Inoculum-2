@@ -44,7 +44,7 @@ It prints every check with the simulated value and exits non-zero if any fails.
 
 | | Count | Notes |
 |---|---|---|
-| Cell types | 186 | 77 human (incl. 4 immortal cell lines), 10 fish, 23 plant, 14 other animals, 62 microbes — 29 bacteria, 3 archaea, 6 fungi, 10 protists, 14 viruses |
+| Cell types | 268 | 127 human (incl. 7 immortal cell lines), 10 fish, 29 plant, 20 other animals, 82 microbes — 39 bacteria, 3 archaea, 8 fungi, 13 protists, 19 viruses |
 | Chemicals | 114 | ions, buffers, nutrients, hormones, neurotransmitters, plant hormones, inhibitors, lab reagents, stains |
 | Diseases | 71 | genetic, infectious, cancer, metabolic, immune, neurological, blood and heart, plant and fish |
 | Medicines | 78 | with target, mechanism, pharmacokinetics, side effects and resistance |
@@ -53,12 +53,28 @@ It prints every check with the simulated value and exits non-zero if any fails.
 | Tissues | 11 | skin, heart, nerve network, capillary, gut, alveoli, nephron, bone, leaf, root, fish gill |
 | Pathway explorers | 13 | glycolysis, TCA, respiratory chain, pentose phosphate, β-oxidation, urea cycle, Calvin cycle, light reactions, insulin, GPCR, MAPK, apoptosis, action potential |
 | Ecology models | 6 | predator–prey, chemostat, quorum sensing, resistance selection, nitrogen cycle, microbiome |
+| Physics benches | 8 | dish mechanics, flow chamber, Brownian motion, sedimentation, membrane mechanics, diffusion limits, adhesion, low Reynolds number |
 | Immunology models | 5 | infection timeline, clonal selection, affinity maturation, vaccination, tolerance |
 | Whole systems | 6 | glucose–insulin, immunity, clotting, neuromuscular junction, plant water, fish osmoregulation |
 | Patient cases | 14 | Doctor Mode: order tests, diagnose, prescribe, see the outcome |
-| Presets | 24 | ready-made scenes |
-| Challenges / quizzes / achievements | 126 / 62 / 28 | with XP and 14 skill trees |
-| Accuracy checks | 119 | run from the interface or `npm test` |
+| Presets | 34 | ready-made scenes |
+| Challenges / quizzes / achievements | 155 / 82 / 34 | with XP and 15 skill trees |
+| Accuracy checks | 153 | run from the interface or `npm test` |
+
+### Physics
+
+The simulation runs real fluid mechanics rather than tuned motion.
+
+- **Viscosity and density** come from the medium and its temperature (Vogel fit for water, Kell polynomial for density; plasma 1.2 mPa·s at 37 °C).
+- **Brownian motion** is Stokes–Einstein, `D = kT/6πηr`, applied per cell. A virion jitters visibly, a hepatocyte does not — the difference is computed, not scripted.
+- **Drag** is Stokes, `6πηr`, so Reynolds numbers land near 10⁻⁵ and a bacterium's coasting distance is a fraction of an ångström.
+- **Gravity** is off by default (a dish seen from above). Turn it up and cells settle at `2Δρgr²/9η`: red cells at about 8 mm/h — the erythrocyte sedimentation rate — and adipocytes float.
+- **Flow** uses the Hagen–Poiseuille profile, with wall shear stress `2η·vmax/R` and Goldman's `32r²τ` force on adherent cells, checked against measured bond rupture forces (selectin 60 pN, integrin 90 pN).
+- **Contact mechanics** weights overlap resolution by stiffness, from a red cell at 26 Pa to *E. coli* at 15 MPa, and adhesive cell types pull themselves into sheets.
+- **Oxygen is a diffusing field**, not a global number: cells consume 5 × 10⁻¹⁷ mol/s each and oxygen returns from the surface at `2D/L²` for the fill depth. Pack the dish and the middle goes hypoxic on its own.
+- **Membrane mechanics** uses van 't Hoff pressure and a 3–4% area-strain rupture limit, so osmotic lysis happens at about 1.6× the normal volume.
+
+Thirty-four of the accuracy checks cover this layer specifically.
 
 ---
 
