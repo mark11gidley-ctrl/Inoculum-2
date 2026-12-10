@@ -47,7 +47,7 @@ It prints every check with the simulated value and exits non-zero if any fails.
 | Cell types | 411 | 165 human (incl. immortal cell lines), 23 other mammals, 10 birds, 10 reptiles, 7 amphibians, 21 fish, 45 plant & algae, 26 invertebrates, 82 microbes — bacteria, archaea, fungi, protists, slime moulds, 22 viruses |
 | Sandbox tools | 17 | grab, pin, microneedle, cut, tension tweezers, build-junction, dye injector, heating/cryo probe, electrode, micro-pump, feeder, oxygen line, wall, wound, eraser |
 | Cell–cell junctions | 11 | adherens, desmosome, tight, gap, plasmodesmata, chemical synapse, immune synapse, platelet bridge, rouleaux, shared wall (chains), conjugation pilus |
-| Chemicals | 123 | ions, buffers, nutrients, hormones, neurotransmitters, plant hormones, inhibitors, lab reagents, stains, junction & signalling reagents |
+| Chemicals | 124 | ions, buffers, nutrients, hormones, neurotransmitters, plant hormones, inhibitors, lab reagents, stains, junction & signalling reagents, morphogen |
 | Diseases | 71 | genetic, infectious, cancer, metabolic, immune, neurological, blood and heart, plant and fish |
 | Medicines | 78 | with target, mechanism, pharmacokinetics, side effects and resistance |
 | Laboratory instruments | 33 | microscopes (bright-field to confocal, super-resolution and EM), FRAP, microinjection, electroporation, cryostorage, centrifuge, haemocytometer, patch clamp, microelectrode array, gels, PCR and qPCR, Sanger sequencing, chromatography, mass spectrometry, ELISA, blots, MIC panels, blood films, Ames test, plates, autoclave |
@@ -61,7 +61,7 @@ It prints every check with the simulated value and exits non-zero if any fails.
 | Patient cases | 14 | Doctor Mode: order tests, diagnose, prescribe, see the outcome |
 | Presets | 44 | ready-made scenes, incl. 10 that showcase cell connections and the probes |
 | Challenges / quizzes / achievements | 155 / 82 / 34 | with XP and 15 skill trees |
-| Accuracy checks | 180 | run from the interface or `npm test` |
+| Accuracy checks | 189 | run from the interface or `npm test` |
 
 ### Physics
 
@@ -104,6 +104,30 @@ happens to it.
 
 Eleven junction types, drawn live over the dish (toggle with **J** or the 🔗 button), and built, cut,
 pulled on or dye-traced by hand with the **Sandbox** tools. Twelve accuracy checks cover this layer.
+
+### Reproduction, mechanics and signalling
+
+Cells do not simply pop in two. Division follows the route the cell really uses: **binary fission**
+splits a bacterium end-to-end along its long axis with a septum; a **budding** yeast throws off a small
+daughter at a polarised bud site that then grows up; a **stem cell** divides **asymmetrically**, one
+daughter self-renewing while the other differentiates and leaves the cycle; **meiosis** halves the
+genome. Mammalian mitosis runs through its real sub-phases — prophase, prometaphase, metaphase, a
+strikingly brief anaphase, telophase and a cleavage furrow that ingresses through cytokinesis (timings
+after Alberts).
+
+Two of the classic intracellular oscillators run as genuine ODE models. The **cyclin–cdc2** engine
+(Goldbeter 1991) is a self-sustaining relaxation oscillator with a ~25–40 min period. Gq-coupled
+agonists — acetylcholine, histamine, adrenaline — set off **calcium-induced calcium release**
+(Goldbeter–Dupont–Berridge 1990), and the calcium signal is **frequency-encoded**: more agonist gives
+faster spikes of roughly constant amplitude (Berridge), and it is that calcium transient — not the
+agonist directly — that drives smooth-muscle contraction and regulated secretion.
+
+Mechanics are soft-body: a cell squeezed between neighbours builds up a contact-stress tensor and
+**flattens** along the axis of compression, by an amount set by its Young's modulus — a red cell (26 Pa)
+deforms readily into the honeycomb packing of a crowded smear, a walled bacterium or plant cell (>10 MPa)
+barely yields. And a **morphogen** released from a source settles into an exponential reaction–diffusion
+gradient (decay length √Dτ); cells that read it commit to graded fates by crossing fixed thresholds — the
+French-flag model (Wolpert). Ten accuracy checks cover these systems.
 
 ### Sandbox tools
 

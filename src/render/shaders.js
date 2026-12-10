@@ -8,10 +8,11 @@ layout(location=3) in vec4 i_b;     // glow, mitosis, sickle, infection(kind+pro
 layout(location=4) in vec4 i_stain; // rgb, comp+amount
 layout(location=5) in vec4 i_fl;    // dapi, mito, gfp, pi
 layout(location=6) in vec4 i_c;     // volume, lysed, special phase, selected
+layout(location=7) in vec4 i_d;     // deformAspect, deformAngle(world), furrow, membraneActivity
 uniform vec2 u_cam; uniform float u_zoom; uniform vec2 u_res; uniform float u_minPx;
 uniform highp sampler2D u_types;
 out vec2 v_p; out float v_rpx;
-flat out vec4 v_a; flat out vec4 v_b; flat out vec4 v_stain; flat out vec4 v_fl; flat out vec4 v_c; flat out float v_r;
+flat out vec4 v_a; flat out vec4 v_b; flat out vec4 v_stain; flat out vec4 v_fl; flat out vec4 v_c; flat out float v_r; flat out vec4 v_d;
 void main(){
   float ty = i_a.x;
   vec4 t0 = texelFetch(u_types, ivec2(0, int(ty)), 0);
@@ -21,11 +22,23 @@ void main(){
   float grow = rpx < u_minPx ? u_minPx / max(rpx, 1e-3) : 1.0;
   vec2 lp = a_quad * ext;
   float ca = cos(i_pos.w), sa = sin(i_pos.w);
-  vec2 wp = vec2(ca*lp.x - sa*lp.y, sa*lp.x + ca*lp.y) * r * grow + i_pos.xy;
+  // rotate the quad into world by the cell's own orientation
+  vec2 base = vec2(ca*lp.x - sa*lp.y, sa*lp.x + ca*lp.y);
+  // soft-body deformation: an area-preserving stretch in WORLD space along i_d.y, so a cell
+  // squeezed between neighbours flattens. v_p is left unchanged, so the SDF shape and all its
+  // organelles stay intact — only the final placement is stretched into an ellipse.
+  float A = clamp(i_d.x < 0.2 ? 1.0 : i_d.x, 0.6, 1.7);
+  if (A > 1.001) {
+    float cd = cos(-i_d.y), sd = sin(-i_d.y);
+    vec2 bd = vec2(cd*base.x - sd*base.y, sd*base.x + cd*base.y); // into deform frame
+    bd.x *= A; bd.y /= A;                                          // stretch long axis, thin the other
+    base = vec2(cd*bd.x + sd*bd.y, -sd*bd.x + cd*bd.y);            // back to world
+  }
+  vec2 wp = base * r * grow + i_pos.xy;
   vec2 ndc = (wp - u_cam) * u_zoom / (u_res * 0.5);
   gl_Position = vec4(ndc.x, -ndc.y, 0.0, 1.0);
   v_p = lp; v_rpx = rpx * grow; v_r = r;
-  v_a = i_a; v_b = i_b; v_stain = i_stain; v_fl = i_fl; v_c = i_c;
+  v_a = i_a; v_b = i_b; v_stain = i_stain; v_fl = i_fl; v_c = i_c; v_d = i_d;
 }`;
 
 export const CELL_FS = `#version 300 es

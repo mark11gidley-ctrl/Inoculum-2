@@ -30,6 +30,12 @@ export const CHEMICALS3 = [
     use: 'Extracellular phosphodiesterase destroys it within seconds, which is what turns a release into a travelling wave rather than a fog.',
     effects: [{ target: 'cAR1', kind: 'agonist', receptor: 'cAR1', ec50: 1e-8, n: 1, emax: 1 }],
   }),
+  c('morphogen', 'Morphogen (generic)', 'Signalling', {
+    formula: 'protein', mw: 40000, D: 400, halfLife: 40, src: 'alberts',
+    mechanism: 'A diffusible signal released from a localized source and broken down everywhere else, so it settles into an exponential concentration gradient with decay length √(D·τ) ≈ 150 µm. Cells read their position from the local concentration and switch on different genes above different thresholds — the French-flag model (Wolpert 1969).',
+    use: 'Bicoid, Sonic hedgehog, BMP and Wnt pattern tissues this way. A cell here adopts fate A nearest the source, fate B at intermediate concentration, and fate C far away.',
+    effects: [],
+  }),
   c('fibrinogen', 'Fibrinogen', 'Junction reagents', {
     formula: 'glycoprotein', mw: 340000, D: 20, halfLife: 3 * 86400, src: 'guyton',
     mechanism: 'The soluble plasma protein that bridges activated platelets (via αIIbβ3) and, in still blood, stacks red cells into rouleaux. Thrombin cuts it into fibrin, the mesh of a clot.',

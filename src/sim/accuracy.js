@@ -7,6 +7,8 @@ import { MEDIA } from '../data/values.js';
 import { CODONS, GENES } from '../data/genetics.js';
 import { SKILLS, ACHIEVEMENTS } from '../data/skills.js';
 import { CHALLENGES, QUIZZES } from '../data/challenges.js';
+import { cyclinOscillator, caOscillator, countPeaks, GDB } from './signaling.js';
+import { mitoProgress, MITO_PHASES, divisionModeOf } from './reproduction.js';
 
 const within = (x, a, b) => x >= a && x <= b;
 function sim(reg, setup, seconds, dt = 1) {
@@ -1059,6 +1061,99 @@ check('A tracer dye spreads only through gap-junction-coupled cells', 'dye fills
   const filled = line.filter((c) => (c.dye || 0) > 0.05).length;
   return [filled >= 3, `${filled} of 6 coupled cells filled with dye`];
 });
+// ---------- biochemical oscillators ----------
+check('Cyclin–cdc2 oscillator sustains mitotic cycles (Goldbeter 1991)', 'self-sustained, period ≈25–40 min', () => {
+  const o = cyclinOscillator({ minutes: 300, dt: 0.02 });
+  const peaks = countPeaks(o.M, 0.3);
+  return [peaks >= 4 && within(o.period, 15, 60), `${peaks} MPF peaks, period ${f(o.period)} min`];
+});
+check('Calcium signalling is frequency-encoded (Goldbeter–Dupont–Berridge 1990)', 'more agonist → faster spikes, same amplitude', () => {
+  const lo = caOscillator({ seconds: 80, dt: 0.001, beta: 0.35 });
+  const hi = caOscillator({ seconds: 80, dt: 0.001, beta: 0.60 });
+  const faster = lo.period > 0 && hi.period > 0 && hi.period < lo.period;
+  const aLo = Math.max(...lo.Z), aHi = Math.max(...hi.Z);
+  const sameAmp = Math.abs(aHi - aLo) / aLo < 0.35;
+  return [faster && sameAmp, `period ${f(lo.period, 2)}s → ${f(hi.period, 2)}s, amplitude ${f(aLo, 2)} → ${f(aHi, 2)} µM`];
+});
+check('Muscarinic agonist drives smooth-muscle contraction through a calcium transient', 'ACh → Ca²⁺ release → contraction', (reg) => {
+  if (!reg.cell('smoothMuscle')) return [true, 'no smoothMuscle type'];
+  const w = new World(reg, { seed: 9, size: 300 });
+  const c = w.spawn('smoothMuscle', 150, 150);
+  w.env.add('ach', 'flood', { conc: 1e-4 });
+  let caMax = 0, conMax = 0;
+  for (let i = 0; i < 90; i++) { w.step(1); if (c.cai !== undefined) caMax = Math.max(caMax, c.cai); conMax = Math.max(conMax, c.phase2 || 0); }
+  return [caMax > 0.8 && conMax > 0.4, `peak Ca²⁺ ${f(caMax, 2)} µM, contraction ${f(conMax, 2)}`];
+});
+
+// ---------- reproduction ----------
+check('Mitosis runs prophase→cytokinesis with a brief anaphase (Alberts)', 'stages ordered; anaphase shortest; furrow late', () => {
+  const s0 = mitoProgress(0.05).name, s2 = mitoProgress(0.99).name;
+  const ana = MITO_PHASES.find((p) => p.name === 'anaphase').frac;
+  const shortest = MITO_PHASES.every((p) => p.name === 'anaphase' || p.frac >= ana);
+  const fBefore = mitoProgress(0.30).furrow, fAfter = mitoProgress(0.95).furrow;
+  const ok = s0 === 'prophase' && s2 === 'cytokinesis' && shortest && fBefore === 0 && fAfter > 0.5;
+  return [ok, `${s0}…${s2}, anaphase ${f(ana * 100, 0)}% of M, furrow ${f(fBefore, 2)}→${f(fAfter, 2)}`];
+});
+check('Budding yeast makes a small daughter bud', 'bud is much smaller than the mother at birth', (reg) => {
+  if (!reg.cell('yeast')) return [true, 'no yeast type'];
+  const w = new World(reg, { seed: 5, size: 200 });
+  const m = w.spawn('yeast', 100, 100); m.mass = 2; w.step(1);
+  const d = w.cells[1];
+  return [w.divisionMode === 'budding' && d && d.mass < m.mass * 0.6, `mode ${w.divisionMode}, bud mass ${f(d && d.mass, 2)} vs mother ${f(m.mass, 2)}`];
+});
+check('Bacteria divide along their long axis (binary fission)', 'daughter placed end-to-end, not sideways', (reg) => {
+  const w = new World(reg, { seed: 2, size: 200 });
+  const m = w.spawn('ecoli', 100, 100); m.angle = 0;
+  const d = w.divide(m, reg.cell('ecoli')); // measure the division geometry directly, before Brownian jitter
+  const dx = Math.abs(d.x - m.x), dy = Math.abs(d.y - m.y);
+  return [w.divisionMode === 'fission' && dx > dy && dx > 0, `Δx ${f(dx, 2)} ≫ Δy ${f(dy, 2)} µm along the rod`];
+});
+check('Stem cells divide asymmetrically (one daughter differentiates)', 'one self-renews, one leaves the cycle', (reg) => {
+  const t = reg.cell('stemCell'); if (!t) return [true, 'no stemCell type'];
+  const w = new World(reg, { seed: 4, size: 300 });
+  const m = w.spawn('stemCell', 150, 150);
+  m.phase = 'M'; m.phaseT = t.phys.cycle.M; w.step(1);
+  const d = w.cells[1];
+  return [w.divisionMode === 'asymmetric' && d && !!d.flags.differentiated, `mode ${w.divisionMode}, daughter differentiated=${d && !!d.flags.differentiated}`];
+});
+
+// ---------- mechanics: soft-body deformation ----------
+function packDeform(reg, id, spacing) {
+  const w = new World(reg, { seed: 7, size: 220 });
+  w.env.setMedium('culture');
+  for (let i = 0; i < 49; i++) w.spawn(id, 80 + (i % 7) * spacing, 80 + ((i / 7) | 0) * spacing);
+  for (let i = 0; i < 100; i++) w.step(1);
+  let mx = 1; for (const c of w.cells) if (c.defAx) mx = Math.max(mx, c.defAx);
+  return mx;
+}
+check('Soft cells flatten under crowding; walled cells keep their shape', 'RBC deforms, walled yeast does not', (reg) => {
+  const soft = packDeform(reg, 'rbc', 5);
+  const walled = reg.cell('yeast') ? packDeform(reg, 'yeast', 3) : 1;
+  return [soft > 1.08 && walled < 1.05, `RBC aspect ${f(soft, 2)}, walled yeast aspect ${f(walled, 2)}`];
+});
+
+// ---------- environment: morphogen patterning ----------
+check('A morphogen gradient patterns cells into French-flag domains (Wolpert 1969)', 'graded fates: high near source, low far away', (reg) => {
+  if (!reg.cell('stemCell')) return [true, 'no stemCell type'];
+  const w = new World(reg, { seed: 6, size: 600 });
+  w.env.setMedium('culture');
+  const line = [];
+  for (let i = 0; i < 24; i++) line.push(w.spawn('stemCell', 40 + i * 22, 300, { fixed: true }));
+  for (let i = 0; i < 300; i++) { w.env.add('morphogen', 'drop', { x: 20, y: 300, conc: 1e-4, radius: 45 }); w.step(2); }
+  const near = line.slice(0, 6).reduce((s, c) => s + (c.fate || 0), 0) / 6;
+  const far = line.slice(-6).reduce((s, c) => s + (c.fate || 0), 0) / 6;
+  const domains = new Set(line.map((c) => c.fate || 0)).size;
+  return [near > far && domains >= 2, `mean fate ${f(near, 1)} near source → ${f(far, 1)} far, ${domains} distinct domains`];
+});
+check('A diffusing, degraded signal settles into a decaying spatial gradient', 'monotonic fall, e-fold over ~100–250 µm', (reg) => {
+  const w = new World(reg, { seed: 1, size: 2000 });
+  for (let i = 0; i < 800; i++) { w.env.add('morphogen', 'drop', { x: 1000, y: 1000, conc: 1e-4, radius: 30 }); w.step(2); }
+  const cs = [0, 150, 300, 500].map((d) => w.env.sample('morphogen', 1000 + d, 1000));
+  const mono = cs[0] > cs[1] && cs[1] > cs[2] && cs[2] > cs[3];
+  const fall = cs[1] / Math.max(cs[2], 1e-12);
+  return [mono && fall > 1.4 && fall < 25, `${cs.map((c) => c.toExponential(1)).join(' > ')} M`];
+});
+
 export function runAccuracyChecks(reg) {
   return CHECKS.map((c) => {
     try { const [pass, got] = c.fn(reg); return { name: c.name, expected: c.expected, got, pass: !!pass }; }

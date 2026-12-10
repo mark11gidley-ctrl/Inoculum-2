@@ -7,6 +7,7 @@ import * as PH from './physics.js';
 import { stepInteractions } from './interactions.js';
 import { initJunctions, stepJunctions, junctionMechanics, onDivide as junctionDivide } from './junctions.js';
 import { stepDevices, wallMechanics } from './devices.js';
+import { divisionModeOf, planDivision, daughterPloidy } from './reproduction.js';
 
 class SpatialHash {
   constructor(cell = 40) { this.s = cell; this.map = new Map(); }
@@ -86,16 +87,24 @@ export class World {
   }
   divide(c, type) {
     if (this.cells.length >= this.maxCells) { this.capHit = true; return null; }
-    const ang = type.kingdomName === 'bacteria' || type.style?.fam === 3 ? c.angle : this.rng() * Math.PI * 2;
-    const off = c.r0 * 0.9;
+    // Pick how this cell reproduces (fission / budding / asymmetric / meiosis / symmetric)
+    // and lay out the daughter accordingly.
+    const mode = divisionModeOf(type);
+    const plan = planDivision(mode, c, type, this.rng);
+    const ang = plan.ang;
+    const off = plan.off;
+    const dflags = { ...c.flags, degranulated: false, ...(plan.daughterFlags || {}) };
     const d = initCell({ id: this.nextId++, type: c.type, x: c.x + Math.cos(ang) * off, y: c.y + Math.sin(ang) * off }, type, this.rng, {
-      flags: { ...c.flags, degranulated: false }, resist: c.resist, mutations: c.mutations, extraTargets: c.extraTargets, z: c.z, angle: c.angle,
+      flags: dflags, resist: c.resist, mutations: c.mutations, extraTargets: c.extraTargets, z: c.z, angle: c.angle,
       fixed: c.fixed && !c.flags.cancer,
     });
-    c.x -= Math.cos(ang) * off * 0.5; c.y -= Math.sin(ang) * off * 0.5;
+    c.x -= Math.cos(ang) * off * plan.motherShift; c.y -= Math.sin(ang) * off * plan.motherShift;
+    if (plan.motherFlags) c.flags = { ...c.flags, ...plan.motherFlags };
+    c.ploidy = daughterPloidy(mode, c.ploidy ?? 2); d.ploidy = daughterPloidy(mode, (c.ploidy ?? 2) * (mode === 'meiosis' ? 2 : 1));
     d.age = 0; c.age = Math.min(c.age, c.lifespanS * 0.3);
-    d.phase = 'G1'; d.phaseT = 0; d.mass = 1; c.mitosis = 0; d.gfp = c.gfp; d.stains = {};
+    d.phase = 'G1'; d.phaseT = 0; d.mass = plan.daughterMass; d.sizeF = plan.daughterSizeF; c.mitosis = 0; c.furrow = 0; d.gfp = c.gfp; d.stains = {};
     d.lifespanS = c.lifespanS; d.infections = [];
+    this.divisionMode = mode;
     // spontaneous mutation (resistance genes etc.) with real per-division rates × optional teaching accelerator
     const rates = type.phys.mutRates;
     if (rates) for (const cls in rates) {
@@ -260,23 +269,29 @@ export class World {
     // span 26 Pa for a red cell to 15 MPa for E. coli). Cells of an adhesive type that are
     // just touching are also pulled together, which is what makes epithelia form sheets.
     for (const c of this.cells) {
-      if (c.fixed || c.grabbed || c.r < 0.3) continue;
+      if (c.grabbed || c.r < 0.3) continue;
+      const movable = !c.fixed;
       const ct = this.typeOf(c), cp = ct ? this.props(ct) : null;
       const reach = c.r * 2 + 4 + (cp && this.adhesionOn ? c.r * 0.6 : 0);
+      // Accumulate the contact-stress tensor so a cell squeezed between neighbours can be
+      // deformed. Penetration depth is the weight; the principal axis of the tensor is the
+      // direction of greatest compression, and the cell flattens along it (bulges across).
+      let Txx = 0, Txy = 0, Tyy = 0, press = 0;
       this.query(c.x, c.y, reach, (o) => {
         if (o === c || o.r < 0.3) return;
         const dx = c.x - o.x, dy = c.y - o.y, d = Math.hypot(dx, dy) || 0.01;
         const minD = (c.r + o.r) * 0.85;
         if (d < minD) {
+          const w = minD - d, ux = dx / d, uy = dy / d;
+          Txx += w * ux * ux; Txy += w * ux * uy; Tyy += w * uy * uy; press += w;
           let share = 0.25;
           if (this.physicsOn && cp) {
             const ot = this.typeOf(o), op = ot ? this.props(ot) : null;
             // the softer cell yields more: share ∝ E_other/(E_self+E_other)
             if (op) share = 0.5 * op.stiffnessPa / (cp.stiffnessPa + op.stiffnessPa);
           }
-          const push = (minD - d) * (o.fixed ? share * 2 : share);
-          c.x += (dx / d) * push; c.y += (dy / d) * push;
-        } else if (this.physicsOn && this.adhesionOn && cp && cp.adhesion > 0.3 && !c.detached && c.alive && o.alive) {
+          if (movable) { const push = w * (o.fixed ? share * 2 : share); c.x += ux * push; c.y += uy * push; }
+        } else if (movable && this.physicsOn && this.adhesionOn && cp && cp.adhesion > 0.3 && !c.detached && c.alive && o.alive) {
           const ot = this.typeOf(o);
           if (ot && ot.group === ct.group && d < minD * 1.35) {
             const pull = (d - minD) * 0.04 * cp.adhesion * (this.adhesionStrengthOf(ot) || 0.3);
@@ -284,6 +299,24 @@ export class World {
           }
         }
       });
+      // Soft-body deformation. Deformability falls with Young's modulus: a red cell
+      // (26 Pa) flattens readily, a walled bacterium or plant cell (>10 MPa) does not.
+      if (c.alive && cp) {
+        const soft = 1 / (1 + cp.stiffnessPa / 800);
+        if (press > 0.02 && soft > 0.03) {
+          const tr = Txx + Tyy, diff = Txx - Tyy;
+          const aniso = Math.sqrt(diff * diff + 4 * Txy * Txy) / (tr + 1e-6);   // 0..1 directionality
+          const compAng = 0.5 * Math.atan2(2 * Txy, diff);                       // max-compression axis
+          const strain = Math.min(0.55, soft * (press / (c.r + 1)) * 0.9);
+          const target = 1 + strain * aniso;
+          c.defAx = (c.defAx || 1) + (target - (c.defAx || 1)) * Math.min(1, mdt * 2);
+          c.defAng = compAng + Math.PI / 2;                                      // long axis ⟂ compression
+          c.press = press;
+        } else {
+          c.defAx = (c.defAx || 1) + (1 - (c.defAx || 1)) * Math.min(1, mdt * 1.2); // relax to round
+          c.press = 0;
+        }
+      }
     }
     junctionMechanics(this, mdt);
     wallMechanics(this);

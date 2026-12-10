@@ -466,6 +466,6 @@ export const HUMAN_CELLS = [
     func: 'Self-renews and can become any cell type; induced pluripotent stem cells (iPS) are made by reprogramming adult cells with OCT4, SOX2, KLF4, c-MYC.',
     fact: 'Human ES cells have a short G1 phase and divide about every 16–20 hours.',
     phys: { vm: V(-35, 'mV', [-45, -20], 'alberts'), perm: { k: 1, na: 0.18, cl: 0.45 }, lifespan: V(9999, 'days', null, 'alberts', 'immortal in culture'), cycle: cyc(3, 8, 4, 1) },
-    targets: ['DHFR', 'EGFR'], behaviors: ['selfRenew', 'divide'],
+    targets: ['DHFR', 'EGFR'], behaviors: ['selfRenew', 'divide', 'morphogenSense'],
   }),
 ];
