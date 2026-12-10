@@ -354,7 +354,8 @@ function behave(c, type, world, L, fx, dt, Tf) {
     c.phase2 += (target - c.phase2) * Math.min(1, dt / 900);
   }
   // β cells: insulin release when depolarised (glucose-stimulated); α cells: glucagon when glucose low
-  if (B.includes('secreteInsulin') && c.vm > -55 && world.secrete) world.secrete(c, 'insulin', 2e-15 * dt * (c.vm + 55));
+  // insulin release begins once the KATP-driven Vm passes about −60 mV, i.e. glucose above ≈7 mM (Guyton & Hall)
+  if (B.includes('secreteInsulin') && c.vm > -60 && world.secrete) world.secrete(c, 'insulin', 2e-15 * dt * (c.vm + 60));
   if (B.includes('secreteGlucagon') && L.glucose < 4 && world.secrete) world.secrete(c, 'glucagon', 1e-15 * dt * (4 - L.glucose));
   if (B.includes('degranulate') && c.flags.sensitized && L.chems && (L.chems.allergen || 0) > 1e-9 && !c.flags.degranulated && !(fx.agonist.mastStabilizer)) {
     c.flags.degranulated = true; c.glow = 1; world.secrete && world.secrete(c, 'histamine', 5e-6, 25);

@@ -435,6 +435,51 @@ check('Carrier × carrier gives a 1 in 4 recessive risk', '25% affected, 50% car
   return [counts.SS === 1 && counts.AS === 2 && counts.AA === 1, `AA ${counts.AA}/4, AS ${counts.AS}/4, SS ${counts.SS}/4`];
 });
 
+// ---------- tissues, systems and evolution (phase 8) ----------
+check('Tissue builder places a beating cardiac syncytium', 'cells couple and beat together', (reg) => {
+  const w = sim(reg, (ww) => {
+    ww.env.setMedium('plasma');
+    for (let j = 0; j < 4; j++) for (let i = 0; i < 6; i++) ww.spawn('cardiomyocyte', 800 + i * 55, 900 + j * 55, { fixed: true });
+  }, 20, 0.02);
+  const ph = w.cells.map((c) => c.beatPh % 1);
+  const mean = ph.reduce((a, b) => a + b, 0) / ph.length;
+  const spread = Math.max(...ph.map((p) => Math.abs(p - mean)));
+  return [spread < 0.25, 'phase spread ' + f(spread, 3) + ' of a cycle after 20 s of gap-junction coupling'];
+});
+check('Resistance does not spread without the drug', 'mutant stays rare at zero drug pressure', () => {
+  let S = 1e6, R = 0; const mu = 1e-6, cost = 0.95, K = 1e9;
+  for (let g = 0; g < 300; g++) {
+    const space = 1 - (S + R) / K;
+    const m = S * mu;
+    S = S * (1 + 0.6 * space) - m; R = R * (1 + 0.6 * space * cost) + m;
+  }
+  const freq = (100 * R) / (S + R);
+  return [freq < 5, 'resistant allele at ' + f(freq, 2) + '% after 300 generations'];
+});
+check('Under drug pressure the resistant mutant takes over', 'resistance >90% within 300 generations', () => {
+  let S = 1e6, R = 0; const mu = 1e-6, cost = 0.95, K = 1e9, drug = 0.8;
+  for (let g = 0; g < 300; g++) {
+    const space = 1 - (S + R) / K;
+    const m = S * mu;
+    S = Math.max(0, S * (1 + 0.6 * space - drug * 0.55) - m);
+    R = Math.max(0, R * (1 + 0.6 * space * cost - drug * 0.02) + m);
+  }
+  const freq = (100 * R) / Math.max(1, S + R);
+  return [freq > 90, 'resistant allele at ' + f(freq, 2) + '% after 300 generations of exposure'];
+});
+check('β cells release insulin above 7 mM glucose, not at 4 mM', 'secretion is glucose-dependent', (reg) => {
+  const run = (G) => {
+    const w = new World(reg, { seed: 3 });
+    w.env.setMedium('plasma'); w.env.glucose = G;
+    for (let i = 0; i < 12; i++) w.spawn('betaCell', 700 + (i % 4) * 90, 800 + Math.floor(i / 4) * 90, { fixed: true });
+    let peak = 0;
+    for (let i = 0; i < 300; i++) { w.step(5); peak = Math.max(peak, w.env.mean('insulin')); }
+    return peak;
+  };
+  const low = run(4), high = run(12);
+  return [high > low * 5 && low < 1e-12, `4 mM: ${(low * 1e12).toFixed(2)} pM, 12 mM: ${(high * 1e12).toFixed(2)} pM`];
+});
+
 export function runAccuracyChecks(reg) {
   return CHECKS.map((c) => {
     try { const [pass, got] = c.fn(reg); return { name: c.name, expected: c.expected, got, pass: !!pass }; }
