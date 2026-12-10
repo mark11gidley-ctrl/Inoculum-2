@@ -7,5 +7,5 @@ export { TOOLS } from './tools.js';
 export const SKILLS = [];
 export const CHALLENGES = [];
 export const QUIZZES = [];
-export const SCENARIOS = [];
+export { SCENARIOS } from './scenarios.js';
 export { CASES } from './cases.js';

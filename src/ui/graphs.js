@@ -11,6 +11,7 @@ const VIEWS = {
   vm: { name: 'Membrane potential (selected)', unit: 'mV' },
   atp: { name: 'ATP & health (selected)', unit: 'mM / %' },
   env: { name: 'pH, glucose, O₂, osmolarity', unit: 'mixed' },
+  ions: { name: 'Intracellular ions (selected)', unit: 'mM' },
   drugs: { name: 'Drug / chemical levels', unit: 'µM (mean)' },
   growth: { name: 'Growth curve (log₁₀ cells)', unit: 'log₁₀', log: true },
 };
@@ -40,6 +41,7 @@ export function sampleGraphs(realNow) {
     t: w.time, live, dead, nLive: Object.values(live).reduce((a, b) => a + b, 0), nDead: Object.values(dead).reduce((a, b) => a + b, 0),
     vm: c && c.alive ? c.vm : null, atp: c ? c.atp * (w.typeOf(c).phys.atp?.value || 3) : null, health: c ? Math.max(0, c.health) * 100 : null,
     pH: e.pH, glucose: e.glucose, o2: e.o2, osm: e.osm, chems,
+    nai: c && c.alive ? c.nai : null, ki: c && c.alive ? c.ki : null, cli: c && c.alive ? c.cli : null, cai: c && c.alive ? (c.cai ?? null) : null, vol: c ? c.vol * 100 : null,
   });
   if (samples.length > MAX) samples.shift();
   draw();
@@ -56,6 +58,7 @@ function seriesFor() {
   else if (view === 'vm') add('Vm (mV)', (s) => s.vm);
   else if (view === 'atp') { add('ATP (mM)', (s) => s.atp); add('Health (%/10)', (s) => (s.health === null ? null : s.health / 10)); }
   else if (view === 'env') { add('pH', (s) => s.pH); add('Glucose (mM)', (s) => s.glucose); add('O₂ (mmHg/10)', (s) => s.o2 / 10); add('Osm (mOsm/100)', (s) => s.osm / 100); }
+  else if (view === 'ions') { add('Na⁺ in (mM)', (s) => s.nai); add('K⁺ in (mM)', (s) => s.ki); add('Cl⁻ in (mM)', (s) => s.cli); add('Volume (% of normal)', (s) => s.vol); }
   else if (view === 'drugs') { const ids = new Set(); for (const s of samples) for (const k in s.chems) ids.add(k); for (const k of ids) add(app.reg.chem(k)?.name || k, (s) => s.chems[k] ?? 0); }
   return S;
 }

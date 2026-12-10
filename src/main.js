@@ -70,6 +70,7 @@ function togglePause(v) { app.paused = v ?? !app.paused; app.ui.play.textContent
 function setSpeed(s) { app.speed = s; app.paused = false; app.ui.play.textContent = '⏸'; for (const b of document.querySelectorAll('.speed')) b.classList.toggle('on', +b.dataset.s === s); log(`Time speed ${s}×`, 'act'); }
 function setMode(m) { app.mode = m; app.ui.modeSel.value = m; log(`View: ${VIEW_MODES[m].name}`, 'act'); app.emit('mode', m); }
 function setQuality(q) { app.quality = q; localStorage.setItem('cs-quality', q); }
+app.setQuality = setQuality;
 app.setMode = setMode; app.setSpeed = setSpeed; app.togglePause = togglePause;
 
 // ---------------- camera & input ----------------

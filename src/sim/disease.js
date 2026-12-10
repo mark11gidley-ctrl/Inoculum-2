@@ -12,14 +12,15 @@ export class DiseaseEngine {
     });
   }
   ctx() { return { world: this.world, reg: this.reg, rng: this.world.rng, env: this.world.env }; }
-  apply(id, opts = {}) {
+  // skipSetup: when restoring a saved scene, the cells onApply would create are already in the world
+  apply(id, opts = {}, skipSetup = false) {
     const d = this.reg.disease(id);
     if (!d) throw new Error('Unknown disease ' + id);
     if (this.active.has(id)) return this.active.get(id);
     const state = { ...(d.initialState ? d.initialState() : {}), ...opts };
     const a = { disease: d, state, t: 0 };
     this.active.set(id, a);
-    if (d.onApply) d.onApply(this.ctx(), state);
+    if (d.onApply && !skipSetup) d.onApply(this.ctx(), state);
     this.world.emit('disease', { id, name: d.name });
     return a;
   }
@@ -46,7 +47,7 @@ export class DiseaseEngine {
     }));
   }
   serialize() { return [...this.active.entries()].map(([id, a]) => ({ id, t: a.t, state: a.state })); }
-  load(list) { this.clear(); for (const s of list || []) { const a = this.apply(s.id, s.state); if (a) a.t = s.t; } }
+  load(list) { this.clear(); for (const s of list || []) { const a = this.apply(s.id, s.state, true); if (a) a.t = s.t; } }
 }
 
 // helpers shared by disease definitions
