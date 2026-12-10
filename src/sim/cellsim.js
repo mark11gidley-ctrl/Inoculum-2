@@ -1,0 +1,366 @@
+// Per-cell physiology: osmosis, ions & membrane potential, ATP, health, cycle/growth, behaviours.
+import { boyleVantHoff, ghk, michaelisMenten, monod, ctmi, clamp, tempActivity } from './models.js';
+import { chemEffects, blankEffects, hasTarget } from './pharm.js';
+
+const UNIT_S = { s: 1, min: 60, h: 3600, hours: 3600, days: 86400, day: 86400, years: 31557600, 'day in blood': 86400 };
+export const toSeconds = (v) => (v ? v.value * (UNIT_S[v.unit] || 86400) : Infinity);
+const KT = 1.38e-23 * 310;
+
+export function initCell(c, type, rng, opts = {}) {
+  const P = type.phys;
+  c.r0 = (type.size.value / 2) * (opts.scale || 1);
+  c.r = c.r0; c.vol = 1; c.sizeF = 1;
+  c.health = 1; c.alive = true; c.deadT = 0; c.lysed = false; c.deathMode = null;
+  c.atp = 1; c.vm = P.vm ? P.vm.value : -70; c.glow = 0; c.mitosis = 0; c.phase2 = 0; c.sickle = 0; c.infView = 0;
+  c.nai = P.ions ? P.ions.nai : 12; c.ki = P.ions ? P.ions.ki : 140; c.cli = P.ions ? P.ions.cli : 10;
+  c.angle = opts.angle ?? rng() * Math.PI * 2; c.vx = 0; c.vy = 0; c.heading = c.angle;
+  c.z = opts.z ?? (rng() - 0.5) * 12;
+  c.seed = rng();
+  c.flags = { ...(opts.flags || {}) };
+  c.infections = []; c.resist = { ...(opts.resist || {}) }; c.stains = {}; c.mutations = [...(opts.mutations || [])];
+  c.extraTargets = opts.extraTargets ? [...opts.extraTargets] : [];
+  c.eaten = 0; c.spikeT = -1e9; c.refr = 0; c.beatPh = rng(); c.mass = 1 + rng() * 0.9; c.dna = 0; c.arrestT = 0;
+  const life = toSeconds(P.lifespan);
+  c.lifespanS = isFinite(life) ? life * (0.8 + 0.4 * rng()) : Infinity;
+  c.age = isFinite(life) ? rng() * life * 0.7 : 0;
+  if (P.cycle) {
+    const ph = P.cycle, T = ph.G1 + ph.S + ph.G2 + ph.M;
+    let u = rng() * T;
+    c.phase = 'G1';
+    for (const k of ['G1', 'S', 'G2', 'M']) { if (u < ph[k]) { c.phase = k; c.phaseT = u; break; } u -= ph[k]; }
+    c.phaseT = c.phaseT || 0;
+  } else { c.phase = 'G0'; c.phaseT = 0; }
+  if (opts.phase) { c.phase = opts.phase; c.phaseT = 0; }
+  c.fixed = !!opts.fixed;
+  c.target = null; c.persistT = 0;
+  c.history = null;
+  return c;
+}
+
+export function kill(c, mode, world, why) {
+  if (!c.alive) return;
+  c.alive = false; c.deathMode = mode; c.deadT = 0; c.health = 0; c.glow = 0; c.mitosis = 0;
+  if (mode === 'lysis') c.lysed = true;
+  if (mode === 'apoptosis') c.sizeF *= 0.8;
+  world.onDeath && world.onDeath(c, mode, why);
+}
+
+function tempFactor(T, P) {
+  const o = { Tref: P.temp.opt, Q10: 2.2, Tm: P.temp.max + 4, width: 1.5 };
+  return tempActivity(T, o) / tempActivity(P.temp.opt, o);
+}
+
+export function updateCell(c, type, world, dt) {
+  const P = type.phys, reg = world.reg, rng = world.rng;
+  c.age += dt;
+  if (!c.alive) {
+    c.deadT += dt;
+    if (c.deathMode === 'necrosis' && c.vol < 1.4) c.vol += dt * 0.002;
+    c.r = c.r0 * c.sizeF * Math.cbrt(c.vol);
+    return;
+  }
+  const L = world.env.local(c.x, c.y);
+  c.local = L;
+  const fx = chemEffects(c, type, L, reg, blankEffects());
+  c.fx = fx;
+  if (world.cellHooks) for (const h of world.cellHooks) h(c, type, L, fx, dt, world);
+  const kd = type.kingdomName;
+  const Tf = tempFactor(L.temp, P);
+  const isAnimal = kd === 'animal';
+
+  // ---------- staining ----------
+  for (const s of fx.stains) {
+    const ok = s.cond === 'dead' ? !c.alive || c.health < 0.15 || c.membraneLeaky : s.cond === 'live' ? c.alive && c.vm < -20 && c.atp > 0.3 : true;
+    const want = s.kingdoms ? s.kingdoms.includes(kd) : true;
+    if (ok && want) c.stains[s.id] = Math.max(c.stains[s.id] || 0, Math.min(1, s.amt));
+  }
+
+  // ---------- ATP ----------
+  if (kd !== 'virus') {
+    const gly = michaelisMenten(L.glucose + (P.altFuel ?? 0.5), 1, 1.0) * (1 - fx.glycoBlock);
+    const o2f = L.o2 / (L.o2 + 1.0);
+    let supply;
+    if (P.mito) {
+      const ox = fx.ox * o2f * (1 - fx.uncouple * 0.95) * Math.min(1, 0.4 + gly);
+      supply = Math.max(ox * 1.05, gly * (P.glyCap ?? 0.3));
+    } else if (P.photo && L.light > 0) {
+      supply = Math.max(gly, Math.min(1.1, L.light / 200));
+    } else supply = gly * (P.anaerobic ?? 1);
+    if (P.photo && L.light > 0) supply = Math.max(supply, Math.min(1.1, L.light / 200));
+    const target = clamp(supply, 0, 1.15);
+    c.atp += (target - c.atp) * (1 - Math.exp(-dt / (P.atpTau ?? 90)));
+  }
+  const atpF = clamp(c.atp / 0.6, 0, 1);
+
+  // ---------- osmosis / volume ----------
+  if (kd !== 'virus') {
+    const os = P.osmo;
+    let osmOut = L.osm;
+    if (type.behaviors.includes('contractileVacuole') && c.atp > 0.3) osmOut = Math.max(osmOut, os.in0 * 0.95);
+    if (type.behaviors.includes('osmoregulate')) osmOut = os.in0 + (osmOut - os.in0) * 0.15 * (1 - atpF * 0.8);
+    let Veq = boyleVantHoff(os.in0, osmOut, os.b);
+    const pumpAct = isAnimal ? atpF * (1 - fx.pumpBlock) * Math.min(1.2, Tf) : 1;
+    if (isAnimal) Veq *= 1 + 0.22 * (1 - pumpAct);
+    if (os.wall) Veq = Math.min(Veq, os.wallMax ?? 1.03);
+    const tau = os.tau ?? (os.wall ? 60 : type.id === 'rbc' ? 1 : 20);
+    c.vol += (Veq - c.vol) * (1 - Math.exp(-dt / tau));
+    if (!os.wall && c.vol > os.lyse) { kill(c, 'lysis', world, 'Osmotic lysis: cell swelled past its critical volume in a hypotonic medium'); return; }
+    // ---------- ions & membrane potential ----------
+    if (P.vmFixed !== undefined) {
+      c.vm = P.vmFixed * (0.25 + 0.75 * atpF) * (1 - 0.6 * fx.uncouple);
+    } else {
+      const ion = P.ions;
+      const k = 1 - Math.exp(-dt / 1800);
+      const naT = ion.nai * pumpAct + Math.min(L.nao, 145) * 0.85 * (1 - pumpAct);
+      const kT = ion.ki * pumpAct + (L.ko + 0.4 * ion.ki) * (1 - pumpAct);
+      c.nai += (naT - c.nai) * k; c.ki += (kT - c.ki) * k;
+      const perm = { ...P.perm };
+      if (type.behaviors.includes('glucoseSensor')) { const open = 1 / (1 + Math.pow(L.glucose / 7, 3)); perm.k = 0.3 + 0.7 * open * (1 - (fx.agonist.KATP || 0)); }
+      if (type.behaviors.includes('phototransduction')) perm.na = L.light > 1 ? 0.2 - 0.17 * Math.min(1, L.light / 50) : 0.2;
+      if (fx.agonist.nAChR) perm.na += 2.5 * fx.agonist.nAChR;
+      if (fx.agonist['GABA-A']) perm.cl += 3 * fx.agonist['GABA-A'];
+      if (fx.agonist.iGluR) perm.na += 1.2 * fx.agonist.iGluR;
+      if (fx.lyse > 0.001 || c.membraneLeaky) { perm.na += 0.8; perm.cl += 0.5; }
+      c.vm = ghk(perm, { ko: L.ko, nao: L.nao, clo: L.clo, ki: c.ki, nai: c.nai, cli: c.cli }, L.temp);
+    }
+    c.r = c.r0 * c.sizeF * Math.cbrt(Math.max(0.3, Math.min(c.vol, 1.8)));
+    if (os.wall) c.r = c.r0 * c.sizeF;
+  }
+
+  // ---------- health ----------
+  let dmg = 0, why = '';
+  const add = (v, w) => { if (v > 0) { dmg += v; if (v > 2e-5) why = w; } };
+  if (kd !== 'virus') {
+    add(c.atp < 0.3 ? (0.3 - c.atp) * 3e-3 : 0, 'ATP depletion (energy failure)');
+    const Tmax = P.temp.max;
+    add(L.temp > Tmax ? 1e-3 * Math.exp((L.temp - Tmax) / 1.5) : 0, `Heat: ${L.temp.toFixed(1)} °C exceeds tolerance (~${Tmax} °C) — proteins denature`);
+    add(L.temp < (P.temp.min ?? -1) ? 4e-3 : 0, 'Freezing: ice crystals rupture membranes');
+    const pHlo = P.pHrange ? P.pHrange[0] : 6.6, pHhi = P.pHrange ? P.pHrange[1] : 8.0;
+    add(L.pH < pHlo ? 4e-4 * (pHlo - L.pH) ** 2 * 10 : 0, `Acid: pH ${L.pH.toFixed(2)}`);
+    add(L.pH > pHhi ? 4e-4 * (L.pH - pHhi) ** 2 * 10 : 0, `Alkali: pH ${L.pH.toFixed(2)}`);
+    add(c.vol < 0.62 && !P.osmo.wall ? (0.62 - c.vol) * 4e-3 : 0, 'Severe shrinkage in hypertonic medium');
+    if (P.osmo.wall && c.vol < 0.55) add((0.55 - c.vol) * 2e-3, 'Severe plasmolysis');
+    add(fx.lyse, 'Membrane disrupted (detergent / solvent / oxidant / pore-former)');
+    add(fx.kill, 'Killed by drug/toxin acting on its target');
+    add(fx.transcription * 1.2e-5, 'Transcription blocked (RNA polymerase II inhibited)');
+    add(fx.translation * 6e-6, 'Protein synthesis blocked');
+    if (c.infections.length) add(c.infections.reduce((s, f) => s + (f.dmg || 0) * f.progress, 0), 'Infection damage');
+  }
+  if (fx.lyse > 0.02) c.membraneLeaky = true;
+  if (fx.fix > 0.5) { c.fixedChem = true; kill(c, 'fixed', world, 'Fixed (proteins cross-linked by formaldehyde)'); return; }
+  c.health = clamp(c.health - dmg * dt + (dmg < 1e-6 && c.atp > 0.6 ? 1e-4 * dt : 0), 0, 1);
+  if (c.health <= 0) {
+    const mode = fx.lyse > 0.01 ? 'lysis' : c.atp < 0.3 || L.temp > P.temp.max ? 'necrosis' : 'apoptosis';
+    kill(c, mode, world, why || 'Accumulated damage');
+    return;
+  }
+  if (c.age > c.lifespanS) { kill(c, 'apoptosis', world, 'Reached the end of its normal lifespan (programmed cell death)'); return; }
+
+  // ---------- detach / fixation ----------
+  if (fx.detach > 0.5 && !c.detached && P.adherent !== false && isAnimal) { c.detached = true; c.sizeF = Math.min(c.sizeF, 0.75); c.fixed = false; }
+
+  // ---------- growth & division ----------
+  if (kd === 'bacteria' || kd === 'archaea' || kd === 'fungus' || kd === 'protist' || (kd === 'plant' && P.microGrowth)) {
+    growMicrobe(c, type, world, L, fx, dt, Tf);
+  } else if (P.cycle) {
+    advanceCycle(c, type, world, L, fx, dt, Tf);
+  }
+
+  // ---------- infections ----------
+  if (c.infections.length) world.infection && world.infection.update(c, type, dt, fx);
+
+  // ---------- behaviours ----------
+  behave(c, type, world, L, fx, dt, Tf);
+}
+
+function growMicrobe(c, type, world, L, fx, dt, Tf) {
+  const P = type.phys, g = P.growth;
+  if (!g) return;
+  const tFac = ctmi(L.temp, g.Tmin, g.Topt, g.Tmax);
+  const phF = clamp(1 - Math.abs(L.pH - (g.pHopt ?? 7)) / (g.pHwidth ?? 2.5), 0, 1);
+  let substrate = g.photo ? Math.min(1, L.light / 150) + monod(L.glucose, 1, g.Ks) * (g.mixo ? 1 : 0) : monod(L.glucose, 1, g.Ks);
+  substrate = Math.min(1, substrate);
+  const mu = (Math.LN2 / (g.doubling * 60)) * substrate * tFac * phF * (1 - fx.static) * (c.spore ? 0 : 1) * (c.atp > 0.3 ? 1 : 0);
+  c.growthRate = mu;
+  c.mass *= Math.exp(mu * dt);
+  if (fx.killGrowing > 0 && mu > 0) {
+    const maxMu = Math.LN2 / (g.doubling * 60);
+    c.health -= fx.killGrowing * (mu / maxMu) * dt * 1.5;
+    if (c.health <= 0) { kill(c, 'lysis', world, 'Cell wall synthesis blocked while growing → osmotic lysis'); return; }
+  }
+  const sc = type.style && type.style.fam === 24 ? 1 : Math.sqrt(c.mass);
+  c.r = c.r0 * Math.min(1.45, sc) * c.sizeF;
+  if (type.style && type.style.fam === 24 && type.style.variant === 3) c.mitosis = clamp((c.mass - 1.2) / 0.8, 0, 1);
+  else c.mitosis = clamp((c.mass - 1.85) / 0.15, 0, 1) * 0.99;
+  if (c.mass >= 2) { c.mass = 1; world.divide(c, type); }
+  // sporulation under starvation (Bacillus)
+  if (type.behaviors.includes('sporulate') && L.glucose < 0.05 && !c.spore) { c.sporeT = (c.sporeT || 0) + dt; if (c.sporeT > 8 * 3600) { c.spore = true; c.flags.spore = true; } }
+  if (c.spore && L.glucose > 1) { c.sporeT = (c.sporeT || 0) - dt * 4; if (c.sporeT <= 0) { c.spore = false; c.flags.spore = false; } }
+}
+
+function advanceCycle(c, type, world, L, fx, dt, Tf) {
+  const P = type.phys, cy = P.cycle;
+  const cancer = c.flags.cancer;
+  const serum = world.env.mediumId === 'culture' || world.env.mediumId === 'plasma';
+  const egf = fx.agonist.EGFR || 0;
+  const activatedLymph = type.behaviors.includes('adaptive') ? c.flags.activated : true;
+  if (c.phase === 'G1' || c.phase === 'G0') {
+    const crowd = world.neighborCount(c, c.r * 2.6);
+    const contact = !cancer && crowd > 5 && type.kingdomName === 'animal';
+    if (!serum && !cancer && !egf) { c.phase = 'G0'; return; }
+    if (contact || !activatedLymph || c.atp < 0.5) { c.phase = 'G0'; return; }
+    if (c.phase === 'G0') { c.phase = 'G1'; c.phaseT = 0; }
+  }
+  let rate = (dt / 3600) * Math.min(1.6, Tf) * (1 + 0.3 * egf) * (cancer ? 1.3 : 1);
+  if (c.phase === 'S') rate *= 1 - Math.max(fx.dhfr, fx.rnr);
+  c.dna = Math.max(0, c.dna + fx.dnaDamage * dt * 2e-4 - dt * 2e-5);
+  const damaged = c.dna > 0.25 && !c.flags.p53lost;
+  if ((c.phase === 'G1' && c.phaseT >= cy.G1 || c.phase === 'G2' && c.phaseT >= cy.G2) && damaged) {
+    c.arrestT += dt; if (c.arrestT > 24 * 3600 || c.dna > 0.9) kill(c, 'apoptosis', world, 'DNA damage checkpoint → p53-mediated apoptosis');
+    return;
+  }
+  if (c.phase === 'S' && Math.max(fx.dhfr, fx.rnr) > 0.7) { c.arrestT += dt; if (c.arrestT > 30 * 3600) kill(c, 'apoptosis', world, 'S-phase arrest: no nucleotides for DNA synthesis'); }
+  if (c.phase === 'M') {
+    const spindle = Math.max(fx.tubulinDepoly, fx.tubulinStab);
+    const prog = c.phaseT / cy.M;
+    if (spindle > 0.5 && prog > 0.3) {
+      c.arrestT += dt; c.mitosis = 0.4;
+      if (c.arrestT > 10 * 3600) kill(c, 'apoptosis', world, 'Mitotic arrest (spindle assembly checkpoint) → mitotic catastrophe');
+      return;
+    }
+  }
+  c.phaseT += rate;
+  const order = ['G1', 'S', 'G2', 'M'];
+  if (c.phaseT >= cy[c.phase]) {
+    c.phaseT -= cy[c.phase]; c.arrestT = 0;
+    const next = order[(order.indexOf(c.phase) + 1) % 4];
+    if (c.phase === 'M') {
+      c.mitosis = 0;
+      if (fx.actin > 0.5) { c.flags.binucleate = true; c.phase = 'G1'; return; }
+      world.divide(c, type);
+    }
+    c.phase = next;
+  }
+  c.mitosis = c.phase === 'M' ? clamp(c.phaseT / cy.M, 0, 1) : 0;
+}
+
+// ---------------- behaviours ----------------
+function nearestTarget(c, world, radius, pred) {
+  let best = null, bd = radius * radius;
+  world.query(c.x, c.y, radius, (o) => {
+    if (o === c || !pred(o)) return;
+    const dx = o.x - c.x, dy = o.y - c.y, d2 = dx * dx + dy * dy;
+    if (d2 < bd) { bd = d2; best = o; }
+  });
+  return best;
+}
+function moveToward(c, tx, ty, speed, dt) {
+  const dx = tx - c.x, dy = ty - c.y, d = Math.hypot(dx, dy) || 1;
+  c.vx = (dx / d) * speed; c.vy = (dy / d) * speed;
+  c.heading = Math.atan2(dy, dx);
+}
+function randomWalk(c, rng, speed, persist, dt) {
+  c.persistT -= dt;
+  if (c.persistT <= 0) { c.heading += (rng() - 0.5) * 2.2; c.persistT = persist * (0.5 + rng()); }
+  c.vx = Math.cos(c.heading) * speed; c.vy = Math.sin(c.heading) * speed;
+}
+
+function behave(c, type, world, L, fx, dt, Tf) {
+  const B = type.behaviors, P = type.phys, rng = world.rng;
+  const speed = (P.speed ? P.speed.value : 0) * Math.min(1.5, Tf) * (c.atp > 0.4 ? 1 : c.atp / 0.4);
+  c.vx = 0; c.vy = 0;
+  const canMove = !c.fixed && !c.fixedChem && fx.actin < 0.5;
+  // immune: phagocytes
+  if (B.includes('phagocyte') && canMove) {
+    const sense = type.id === 'neutrophil' ? 250 : 150;
+    const t = nearestTarget(c, world, sense, (o) => {
+      const ot = world.typeOf(o);
+      if (!ot) return false;
+      if (o.engulfedBy) return false;
+      const microbe = ['bacteria', 'fungus', 'archaea'].includes(ot.kingdomName) && ot.phys.size?.value < 15 || (ot.kingdomName === 'protist' && o.flags.parasiteFree);
+      return (microbe && (o.alive || true)) || (!o.alive && o.deadT > 30 && ot.kingdomName !== 'virus') || (o.flags.opsonized && ot.kingdomName !== 'virus');
+    });
+    if (t) {
+      const reach = c.r + t.r;
+      const d = Math.hypot(t.x - c.x, t.y - c.y);
+      if (d < reach * 1.05) {
+        c.phagoT = (c.phagoT || 0) + dt * (t.flags.opsonized ? 3 : 1);
+        if (c.phagoT > (type.id === 'neutrophil' ? 20 : 45)) {
+          c.phagoT = 0; c.eaten++;
+          world.engulf(c, t);
+          if (type.id === 'neutrophil' && c.eaten > 15) kill(c, 'apoptosis', world, 'Neutrophil died after ingesting many bacteria (becomes pus)');
+        }
+      } else moveToward(c, t.x, t.y, speed, dt);
+    } else if (speed > 0) randomWalk(c, rng, speed * 0.4, 60, dt);
+  } else if (B.includes('kill-infected') && canMove) {
+    const ready = type.id === 'nk' || c.flags.activated || world.immune?.cd8Active;
+    const t = ready ? nearestTarget(c, world, 200, (o) => o.alive && o !== c && ((o.infections && o.infections.some((f) => f.progress > 0.15)) || (o.flags.cancer && (type.id === 'nk' ? !o.flags.mhcNormal : true) && !o.flags.immuneEvasion))) : null;
+    if (t) {
+      const d = Math.hypot(t.x - c.x, t.y - c.y);
+      if (d < (c.r + t.r) * 1.1) { c.killT = (c.killT || 0) + dt; if (c.killT > 300) { c.killT = 0; kill(t, 'apoptosis', world, `Killed by ${type.name} (perforin/granzyme)`); } }
+      else moveToward(c, t.x, t.y, speed, dt);
+    } else if (speed > 0) randomWalk(c, rng, speed * 0.5, 90, dt);
+  } else if (B.includes('crawl') && canMove && !c.detached) {
+    randomWalk(c, rng, speed, type.id === 'keratocyte' ? 600 : 300, dt);
+  } else if (B.includes('swim') && canMove) {
+    if (type.kingdomName === 'bacteria') { // run and tumble (Berg): ≈1 s runs, 0.1 s tumbles
+      c.persistT -= dt;
+      if (c.persistT <= 0) { c.heading += (rng() - 0.5) * 2 * 1.2; c.persistT = 1 * (-Math.log(rng() + 1e-9)); }
+      // chemotaxis up glucose gradient: longer runs when concentration rising
+      const g = L.glucose; if (c.lastG !== undefined && g > c.lastG) c.persistT += dt * 0.6; c.lastG = g;
+    } else { c.persistT -= dt; if (c.persistT <= 0) { c.heading += (rng() - 0.5) * 0.6; c.persistT = 2 + rng() * 3; } }
+    c.vx = Math.cos(c.heading) * speed; c.vy = Math.sin(c.heading) * speed;
+  }
+  // neurons: integrate-and-fire (simplified; HH used in patch clamp)
+  if (B.includes('fire')) {
+    c.refr -= dt;
+    const blocked = fx.naBlock > 0.7;
+    const drive = (B.includes('pacemaker') ? 1 : 0) * 3 + (fx.agonist.iGluR || 0) * 30 + (fx.agonist.nAChR || 0) * 10 + (c.vm > -50 ? (c.vm + 50) * 0.5 : 0) + (c.stim || 0) - (fx.agonist['GABA-A'] || 0) * 30;
+    if (!blocked && c.refr <= 0 && drive > 0 && rng() < drive * dt * (world.visualSlow ? 0.3 : 1)) { c.refr = 0.25; c.spikeT = world.time; c.glow = 1; world.onSpike && world.onSpike(c); }
+    c.stim = Math.max(0, (c.stim || 0) - dt * 20);
+  }
+  // cardiac beating: intrinsic oscillator ≈1.2 Hz, β-adrenergic speeds up, coupling via gap junctions
+  if (B.includes('beat')) {
+    const f = 1.1 * (1 + 0.8 * (fx.agonist.betaAdrenergic || 0)) * (1 - 0.3 * fx.pumpBlock) * Math.min(1.5, Tf) * (fx.naBlock > 0.8 ? 0 : 1) * (c.atp > 0.4 ? 1 : 0);
+    const old = c.beatPh;
+    c.beatPh += f * Math.min(dt, 0.05);
+    world.query(c.x, c.y, c.r * 2.4, (o) => { if (o !== c && o.type === c.type && o.alive) { const d = o.beatPh - c.beatPh; c.beatPh += 0.4 * Math.sin(2 * Math.PI * d) * Math.min(dt, 0.05) * 3; } });
+    if (Math.floor(c.beatPh) !== Math.floor(old)) { c.glow = 1; world.onBeat && world.onBeat(c); }
+    const ph = c.beatPh % 1;
+    c.phase2 = ph < 0.3 ? Math.sin((ph / 0.3) * Math.PI) * (1 + 0.5 * fx.pumpBlock) : 0;
+  }
+  if (B.includes('contract') && !B.includes('beat')) {
+    const stim = (fx.agonist.nAChR || 0) + (c.stim || 0) + (fx.agonist.M3 || 0) + (fx.agonist.H1 || 0) * 0.7 + (fx.agonist.alpha1 || 0);
+    c.phase2 += ((stim > 0.2 ? 1 : 0) - c.phase2) * Math.min(1, dt * 5);
+    if (stim > 0.2) c.glow = Math.max(c.glow, 0.5);
+    c.stim = Math.max(0, (c.stim || 0) - dt * 2);
+  }
+  // pigment cells: fish melanophores aggregate with adrenaline (α2), disperse otherwise
+  if (B.includes('melanophore')) {
+    const agg = Math.max(fx.agonist.alpha2 || 0, fx.agonist.betaAdrenergic ? fx.agonist.betaAdrenergic * 0.9 : 0, L.light > 400 ? 0.3 : 0);
+    c.phase2 += (agg - c.phase2) * Math.min(1, dt / 120);
+  }
+  // guard cells: light opens (H⁺-ATPase → K⁺ uptake), ABA and high CO₂ close
+  if (B.includes('stomata')) {
+    const target = clamp(Math.min(1, L.light / 300) * (1 - (fx.agonist.ABA || 0)) * (world.env.pco2 > 8 ? 0.4 : 1) * (c.vol > 0.9 ? 1 : 0.2), 0, 1);
+    c.phase2 += (target - c.phase2) * Math.min(1, dt / 900);
+  }
+  // β cells: insulin release when depolarised (glucose-stimulated); α cells: glucagon when glucose low
+  if (B.includes('secreteInsulin') && c.vm > -55 && world.secrete) world.secrete(c, 'insulin', 2e-15 * dt * (c.vm + 55));
+  if (B.includes('secreteGlucagon') && L.glucose < 4 && world.secrete) world.secrete(c, 'glucagon', 1e-15 * dt * (4 - L.glucose));
+  if (B.includes('degranulate') && c.flags.sensitized && L.chems && (L.chems.allergen || 0) > 1e-9 && !c.flags.degranulated && !(fx.agonist.mastStabilizer)) {
+    c.flags.degranulated = true; c.glow = 1; world.secrete && world.secrete(c, 'histamine', 5e-6, 25);
+  }
+  if (B.includes('clot')) {
+    const act = clamp((world.injuryNear ? world.injuryNear(c) : 0) + (fx.agonist.P2Y1 || 0) + (L.chems && L.chems.thrombin ? 1 : 0), 0, 1) * (1 - 0.8 * (c.flags.cox1Blocked ? 1 : 0)) * (1 - (fx.antagonist.P2Y12 || 0) * 0.7);
+    c.phase2 += (act - c.phase2) * Math.min(1, dt / 20);
+  }
+  if (B.includes('cnidocyte') && L.chems && (L.chems.prey || 0) > 0 && c.phase2 < 1) c.phase2 = Math.min(1, c.phase2 + dt * 20);
+  if (c.glow > 0) c.glow = Math.max(0, c.glow - dt * (world.visualSlow ? 1.5 : 4));
+  // Brownian motion for unattached small particles/cells (Stokes–Einstein)
+  if (!c.fixed && Math.abs(c.vx) + Math.abs(c.vy) === 0) {
+    const Dm = KT / (6 * Math.PI * 1e-3 * Math.max(c.r, 0.02) * 1e-6) * 1e12; // µm²/s
+    const s = Math.sqrt(2 * Dm * dt);
+    c.x += s * rng.normal(); c.y += s * rng.normal();
+  }
+}

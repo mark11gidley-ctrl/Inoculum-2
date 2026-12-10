@@ -1,0 +1,43 @@
+// Reference list. Every value in the registry points at one of these keys.
+export const SOURCES = {
+  alberts: 'Alberts et al., Molecular Biology of the Cell, 6th ed. (Garland, 2014)',
+  guyton: 'Hall & Hall, Guyton and Hall Textbook of Medical Physiology, 14th ed. (2021)',
+  gg: "Brunton et al., Goodman & Gilman's The Pharmacological Basis of Therapeutics, 13th ed. (2018)",
+  robbins: 'Kumar, Abbas & Aster, Robbins & Cotran Pathologic Basis of Disease, 10th ed. (2020)',
+  taiz: 'Taiz, Zeiger, Møller & Murphy, Plant Physiology and Development, 6th ed. (2015)',
+  bionumbers: 'Milo et al., BioNumbers — the database of key numbers in molecular and cell biology (bionumbers.hms.harvard.edu)',
+  pubchem: 'PubChem compound database, NCBI (pubchem.ncbi.nlm.nih.gov)',
+  drugbank: 'DrugBank Online (go.drugbank.com)',
+  uniprot: 'UniProt Knowledgebase (uniprot.org)',
+  hille: 'Hille, Ion Channels of Excitable Membranes, 3rd ed. (Sinauer, 2001)',
+  hh: 'Hodgkin & Huxley, J Physiol 117:500–544 (1952)',
+  kandel: 'Kandel et al., Principles of Neural Science, 6th ed. (2021)',
+  janeway: "Murphy & Weaver, Janeway's Immunobiology, 9th ed. (2016)",
+  murray: 'Murray, Rosenthal & Pfaller, Medical Microbiology, 9th ed. (2020)',
+  clsi: 'CLSI M100 Performance Standards for Antimicrobial Susceptibility Testing, 33rd ed. (2023)',
+  who: 'World Health Organization guidelines / fact sheets',
+  cdc: 'US Centers for Disease Control and Prevention',
+  evans: 'Evans, Piermarini & Choe, Physiol Rev 85:97–177 (2005) — the multifunctional fish gill',
+  fishphys: 'Evans & Claiborne (eds.), The Physiology of Fishes, 3rd ed. (CRC, 2005)',
+  monod: 'Monod, Annu Rev Microbiol 3:371 (1949) — the growth of bacterial cultures',
+  rosso: 'Rosso et al., J Theor Biol 162:447 (1993) — cardinal temperature model with inflection',
+  bergman: 'Bergman et al., Am J Physiol 236:E667 (1979) — minimal model of glucose kinetics',
+  hallgiaccia: 'Hall & Giaccia, Radiobiology for the Radiologist, 8th ed. (2018)',
+  lodish: 'Lodish et al., Molecular Cell Biology, 9th ed. (2021)',
+  phillips: 'Phillips, Kondev, Theriot & Garcia, Physical Biology of the Cell, 2nd ed. (2012)',
+  tietz: 'Tietz Textbook of Laboratory Medicine, 7th ed. (2022) — reference intervals',
+  ncbi_gene: 'NCBI Gene / RefSeq (HBB NM_000518, CFTR NM_000492)',
+  grc: 'Genome Reference Consortium GRCh38 chromosome lengths',
+  rupp: 'Ruppert, Fox & Barnes, Invertebrate Zoology, 7th ed. (2004)',
+  hickman: 'Hickman et al., Integrated Principles of Zoology, 17th ed. (2017)',
+  block: 'Block (ed.), Disinfection, Sterilization and Preservation, 5th ed. (2001)',
+  sambrook: 'Green & Sambrook, Molecular Cloning: A Laboratory Manual, 4th ed. (2012)',
+  agrios: 'Agrios, Plant Pathology, 5th ed. (2005)',
+  noga: 'Noga, Fish Disease: Diagnosis and Treatment, 2nd ed. (2010)',
+  shim: 'Shimomura / Chalfie / Tsien — GFP (Nobel 2008); Tsien, Annu Rev Biochem 67:509 (1998)',
+  sim: 'Model output of this simulator (see Simplified notes)',
+};
+
+export function srcText(key) {
+  return SOURCES[key] || key;
+}

@@ -1,0 +1,204 @@
+// World: entities, spatial hash, stepping, spawning, division, serialisation.
+import { Env } from './env.js';
+import { makeRng, clamp } from './models.js';
+import { initCell, updateCell, kill } from './cellsim.js';
+
+class SpatialHash {
+  constructor(cell = 40) { this.s = cell; this.map = new Map(); }
+  clear() { this.map.clear(); }
+  key(i, j) { return i * 73856093 ^ j * 19349663; }
+  insert(o) {
+    const i = Math.floor(o.x / this.s), j = Math.floor(o.y / this.s), k = this.key(i, j);
+    let b = this.map.get(k); if (!b) { b = []; this.map.set(k, b); } b.push(o);
+  }
+  query(x, y, r, fn) {
+    const s = this.s, i0 = Math.floor((x - r) / s), i1 = Math.floor((x + r) / s), j0 = Math.floor((y - r) / s), j1 = Math.floor((y + r) / s);
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const b = this.map.get(this.key(i, j)); if (b) for (const o of b) fn(o); }
+  }
+}
+
+export class World {
+  constructor(reg, { size = 2000, seed = 7 } = {}) {
+    this.reg = reg; this.size = size;
+    this.env = new Env(size, 48, (id) => reg.chem(id));
+    this.cells = []; this.byId = new Map(); this.nextId = 1;
+    this.time = 0; this.rng = makeRng(seed);
+    this.hash = new SpatialHash(40); this.bigCells = [];
+    this.maxCells = 5000; this.capHit = false;
+    this.particles = [];
+    this.cellHooks = []; this.worldHooks = [];
+    this.events = []; this.listeners = {};
+    this.mutationBoost = 1; this.visualSlow = true;
+    this.flow = null; // {x?, y, r, v} vessel flow band
+    this.injuries = [];
+    this.immune = { antibody: 0, cd8Active: false, memory: {} };
+    this.births = 0; this.deaths = 0;
+  }
+  on(ev, fn) { (this.listeners[ev] ||= []).push(fn); }
+  emit(ev, data) { for (const f of this.listeners[ev] || []) f(data); }
+  typeOf(c) { return this.reg.cell(c.type); }
+  spawn(typeId, x, y, opts = {}) {
+    const type = this.reg.cell(typeId);
+    if (!type) throw new Error('Unknown cell type ' + typeId);
+    if (this.cells.length >= this.maxCells) { this.capHit = true; return null; }
+    const c = initCell({ id: this.nextId++, type: typeId, x: clamp(x, 1, this.size - 1), y: clamp(y, 1, this.size - 1) }, type, this.rng, opts);
+    this.cells.push(c); this.byId.set(c.id, c);
+    return c;
+  }
+  remove(c) {
+    const i = this.cells.indexOf(c);
+    if (i >= 0) this.cells.splice(i, 1);
+    this.byId.delete(c.id);
+  }
+  clear() { this.cells = []; this.byId.clear(); this.particles = []; this.injuries = []; this.flow = null; this.capHit = false; this.immune = { antibody: 0, cd8Active: false, memory: {} }; }
+  query(x, y, r, fn) {
+    this.hash.query(x, y, r, fn);
+    for (const b of this.bigCells) { const dx = b.x - x, dy = b.y - y; if (dx * dx + dy * dy < (r + b.r * 2) ** 2) fn(b); }
+  }
+  neighborCount(c, r) { let n = 0; this.query(c.x, c.y, r, (o) => { if (o !== c && o.alive && o.type === c.type) n++; }); return n; }
+  cellAt(x, y) {
+    let best = null, bd = Infinity;
+    for (const c of this.cells) {
+      const t = this.typeOf(c); const ext = (t.style?.ext || 1.25) * (t.style?.fam === 6 || t.style?.fam === 7 ? 0.5 : 1);
+      const dx = c.x - x, dy = c.y - y, d = Math.hypot(dx, dy);
+      const rr = Math.max(c.r * ext, 1.5);
+      if (d < rr && d / rr < bd) { bd = d / rr; best = c; }
+    }
+    return best;
+  }
+  divide(c, type) {
+    if (this.cells.length >= this.maxCells) { this.capHit = true; return null; }
+    const ang = type.kingdomName === 'bacteria' || type.style?.fam === 3 ? c.angle : this.rng() * Math.PI * 2;
+    const off = c.r0 * 0.9;
+    const d = initCell({ id: this.nextId++, type: c.type, x: c.x + Math.cos(ang) * off, y: c.y + Math.sin(ang) * off }, type, this.rng, {
+      flags: { ...c.flags, degranulated: false }, resist: c.resist, mutations: c.mutations, extraTargets: c.extraTargets, z: c.z, angle: c.angle,
+      fixed: c.fixed && !c.flags.cancer,
+    });
+    c.x -= Math.cos(ang) * off * 0.5; c.y -= Math.sin(ang) * off * 0.5;
+    d.age = 0; c.age = Math.min(c.age, c.lifespanS * 0.3);
+    d.phase = 'G1'; d.phaseT = 0; d.mass = 1; c.mitosis = 0; d.gfp = c.gfp; d.stains = {};
+    d.lifespanS = c.lifespanS; d.infections = [];
+    // spontaneous mutation (resistance genes etc.) with real per-division rates × optional teaching accelerator
+    const rates = type.phys.mutRates;
+    if (rates) for (const cls in rates) {
+      if (this.rng() < rates[cls] * this.mutationBoost) {
+        d.resist = { ...d.resist, [cls]: Math.max(d.resist[cls] || 1, type.phys.mutFold?.[cls] || 32) };
+        d.mutations = [...d.mutations, cls + '-R'];
+        this.emit('mutation', { cell: d, cls });
+      }
+    }
+    if (c.flags.cancer && this.rng() < 0.02 * this.mutationBoost) { d.flags = { ...d.flags, p53lost: true }; }
+    this.cells.push(d); this.byId.set(d.id, d); this.births++;
+    this.emit('birth', d);
+    return d;
+  }
+  engulf(phago, target) {
+    const tt = this.typeOf(target);
+    if (tt.behaviors.includes('intracellular') && tt.id && phago.type === 'macrophage' && target.alive) {
+      // e.g. M. tuberculosis survives inside macrophages
+      phago.infections.push({ agent: tt.id, progress: 0, t: 0, dur: tt.phys.intracellularDur || 86400 * 3, kind: 4, dmg: 2e-6 });
+    }
+    target.engulfedBy = phago.id;
+    this.emit('engulf', { phago, target });
+    this.remove(target);
+  }
+  secrete(c, chemId, molesM, radius = 20) { // adds a local spot of a secreted substance (M peak)
+    if (!this.reg.chem(chemId)) return;
+    this.env.add(chemId, 'drop', { x: c.x, y: c.y, conc: molesM, radius });
+  }
+  onDeath(c, mode, why) { this.deaths++; c.deathWhy = why; this.emit('death', { cell: c, mode, why }); }
+  step(dt, skipEnv = false) {
+    this.time += dt;
+    if (!skipEnv) this.env.step(dt);
+    // rebuild spatial hash
+    this.hash.clear(); this.bigCells = [];
+    for (const c of this.cells) { if (c.r > 30) this.bigCells.push(c); else this.hash.insert(c); }
+    const list = this.cells.slice();
+    for (const c of list) {
+      if (!this.byId.has(c.id)) continue;
+      const t = this.typeOf(c);
+      updateCell(c, t, this, dt);
+    }
+    for (const h of this.worldHooks) h(this, dt);
+    this.physics(dt);
+    // remove long-dead cells (cleared by phagocytes / disintegrated)
+    for (let i = this.cells.length - 1; i >= 0; i--) {
+      const c = this.cells[i];
+      if (!c.alive && c.deadT > (c.deathMode === 'fixed' ? Infinity : c.lysed ? 1800 : 3600)) { this.byId.delete(c.id); this.cells.splice(i, 1); }
+    }
+  }
+  // visual drop particles live in real (wall-clock) time
+  updateParticles(realDt) {
+    for (let i = this.particles.length - 1; i >= 0; i--) {
+      const p = this.particles[i];
+      p.life -= realDt;
+      p.x += p.vx * realDt; p.y += p.vy * realDt; p.vx *= 0.97; p.vy *= 0.97; p.a = Math.max(0, p.life / p.maxLife) * p.a0;
+      if (p.life <= 0) this.particles.splice(i, 1);
+    }
+  }
+  burst(x, y, color, n = 40, spread = 60, size = 4) {
+    for (let i = 0; i < n && this.particles.length < 3000; i++) {
+      const a = this.rng() * Math.PI * 2, v = spread * (0.2 + this.rng());
+      this.particles.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, size: size * (0.5 + this.rng()), r: color[0], g: color[1], b: color[2], a0: 0.9, a: 0.9, life: 1.5 + this.rng() * 1.5, maxLife: 3 });
+    }
+  }
+  physics(dt) {
+    const S = this.size, mdt = Math.min(dt, 2);
+    for (const c of this.cells) {
+      if (c.fixed || !c.alive && c.deathMode === 'fixed') continue;
+      let mx = c.vx * mdt, my = c.vy * mdt;
+      if (this.flow && Math.abs(c.y - this.flow.y) < this.flow.r) { const u = 1 - ((c.y - this.flow.y) / this.flow.r) ** 2; mx += this.flow.v * u * mdt; }
+      const lim = Math.max(30, c.r);
+      const m = Math.hypot(mx, my); if (m > lim) { mx *= lim / m; my *= lim / m; }
+      c.x += mx; c.y += my;
+      if (Math.abs(c.vx) + Math.abs(c.vy) > 0) {
+        const t = this.typeOf(c);
+        if (t.style && [3, 5, 12, 15, 22, 23, 29].includes(t.style.fam)) { let da = Math.atan2(c.vy, c.vx) - c.angle; da = Math.atan2(Math.sin(da), Math.cos(da)); c.angle += da * Math.min(1, mdt * 3); }
+      }
+      if (this.flow) { if (c.x > S) c.x -= S; if (c.x < 0) c.x += S; }
+      if (c.x < c.r) { c.x = c.r; c.heading = Math.PI - c.heading; } if (c.x > S - c.r) { c.x = S - c.r; c.heading = Math.PI - c.heading; }
+      if (c.y < c.r) { c.y = c.r; c.heading = -c.heading; } if (c.y > S - c.r) { c.y = S - c.r; c.heading = -c.heading; }
+    }
+    // soft-body overlap resolution
+    for (const c of this.cells) {
+      if (c.fixed || c.r < 0.3) continue;
+      this.query(c.x, c.y, c.r * 2 + 4, (o) => {
+        if (o === c || o.r < 0.3) return;
+        const dx = c.x - o.x, dy = c.y - o.y, d = Math.hypot(dx, dy) || 0.01;
+        const minD = (c.r + o.r) * 0.85;
+        if (d < minD) {
+          const push = (minD - d) * (o.fixed ? 0.5 : 0.25);
+          c.x += (dx / d) * push; c.y += (dy / d) * push;
+        }
+      });
+    }
+  }
+  injuryNear(c) { for (const j of this.injuries) if (Math.hypot(c.x - j.x, c.y - j.y) < j.r) return 1; return 0; }
+  counts() {
+    const live = {}, dead = {};
+    for (const c of this.cells) { const m = c.alive ? live : dead; m[c.type] = (m[c.type] || 0) + 1; }
+    return { live, dead };
+  }
+  serialize() {
+    const keep = ['id', 'type', 'x', 'y', 'r0', 'angle', 'z', 'seed', 'health', 'alive', 'deadT', 'lysed', 'deathMode', 'atp', 'vm', 'nai', 'ki', 'cli', 'vol', 'sizeF', 'phase', 'phaseT', 'flags', 'resist', 'mutations', 'extraTargets', 'age', 'lifespanS', 'mass', 'dna', 'fixed', 'stains', 'gfp', 'infections', 'sickle', 'detached', 'beatPh'];
+    return {
+      version: 1, time: this.time, size: this.size, nextId: this.nextId, mutationBoost: this.mutationBoost,
+      env: this.env.serialize(), flow: this.flow, injuries: this.injuries, immune: this.immune,
+      cells: this.cells.map((c) => { const o = {}; for (const k of keep) if (c[k] !== undefined) o[k] = c[k]; return o; }),
+    };
+  }
+  load(s) {
+    if (!s || !Array.isArray(s.cells)) throw new Error('Not a valid scene file');
+    this.clear();
+    this.time = s.time || 0; this.nextId = s.nextId || 1; this.mutationBoost = s.mutationBoost || 1;
+    this.env.load(s.env); this.flow = s.flow || null; this.injuries = s.injuries || []; this.immune = s.immune || this.immune;
+    for (const o of s.cells) {
+      const t = this.reg.cell(o.type); if (!t) continue;
+      const c = initCell({ id: o.id, type: o.type, x: o.x, y: o.y }, t, this.rng, {});
+      Object.assign(c, o); c.r = c.r0;
+      this.cells.push(c); this.byId.set(c.id, c);
+      this.nextId = Math.max(this.nextId, c.id + 1);
+    }
+  }
+}
+export { kill };

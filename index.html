@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Cell Sandbox — cells, chemicals, disease & medicine</title>
+  <link rel="stylesheet" href="/src/styles.css" />
+</head>
+<body class="theme-dark">
+  <div id="app">
+    <header id="topbar" class="glass">
+      <div class="brand" title="Cell Sandbox"><span class="logo"></span><span>Cell&nbsp;Sandbox</span></div>
+      <div class="group" id="timeControls" aria-label="Time controls"></div>
+      <div class="group" id="viewControls"></div>
+      <div class="group grow"></div>
+      <div class="group" id="envMini"></div>
+      <div class="group" id="sysControls"></div>
+      <div id="fps" class="mono" title="Frames per second">-- fps</div>
+    </header>
+    <aside id="left" class="glass panel">
+      <nav id="paletteTabs" role="tablist"></nav>
+      <input id="paletteSearch" type="search" placeholder="Search…" aria-label="Search palette" />
+      <div id="paletteList" role="list"></div>
+    </aside>
+    <main id="center">
+      <canvas id="gl" aria-label="Simulation view"></canvas>
+      <canvas id="overlay"></canvas>
+      <div id="hud"></div>
+      <div id="toolHint" class="glass small"></div>
+      <div id="dropHint">Drop to place</div>
+    </main>
+    <aside id="right" class="glass panel">
+      <section id="inspector"></section>
+      <section id="graphs"></section>
+    </aside>
+    <footer id="bottom" class="glass panel">
+      <div id="notebook"></div>
+    </footer>
+  </div>
+  <div id="banner" role="note">⚕ Simulation for learning, not medical advice.</div>
+  <div id="modalRoot"></div>
+  <div id="tooltip" role="tooltip"></div>
+  <div id="toasts" aria-live="polite"></div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

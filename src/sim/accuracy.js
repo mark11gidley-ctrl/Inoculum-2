@@ -1,0 +1,135 @@
+// ACCURACY CHECK: compares simulator output with known real-world values. Runs in node and in the UI.
+import { World } from './world.js';
+import * as M from './models.js';
+import { MEDIA } from '../data/values.js';
+
+const within = (x, a, b) => x >= a && x <= b;
+function sim(reg, setup, seconds, dt = 1) {
+  const w = new World(reg, { seed: 3 });
+  setup(w);
+  const steps = Math.ceil(seconds / dt);
+  for (let i = 0; i < steps; i++) w.step(dt);
+  return w;
+}
+const f = (x, d = 1) => (typeof x === 'number' ? x.toFixed(d) : String(x));
+
+export const CHECKS = [];
+export function check(name, expected, fn) { CHECKS.push({ name, expected, fn }); }
+
+// ---------- membranes ----------
+check('Neuron resting potential (GHK, plasma ions)', '≈ −70 mV (−75 to −60)', (reg) => {
+  const w = sim(reg, (w) => { w.env.setMedium('plasma'); w.spawn('motorNeuron', 500, 500); }, 10);
+  const v = w.cells[0].vm; return [within(v, -75, -60), f(v) + ' mV'];
+});
+check('K⁺ equilibrium potential (Nernst, 140/5 mM, 37 °C)', '≈ −89 mV', () => { const v = M.nernst(1, 5, 140, 37); return [within(v, -92, -86), f(v) + ' mV']; });
+check('Na⁺ equilibrium potential (Nernst, 12/145 mM)', '≈ +67 mV (+55 to +70)', () => { const v = M.nernst(1, 145, 12, 37); return [within(v, 55, 70), f(v) + ' mV']; });
+check('Skeletal muscle resting potential', '≈ −90 mV (−95 to −85)', (reg) => {
+  const w = sim(reg, (w) => { w.env.setMedium('plasma'); w.spawn('skeletalMuscle', 500, 500); }, 5);
+  const v = w.cells[0].vm; return [within(v, -95, -84), f(v) + ' mV'];
+});
+check('Red cell membrane potential', '≈ −10 mV (Cl⁻ dominated)', (reg) => {
+  const w = sim(reg, (w) => { w.env.setMedium('plasma'); w.spawn('rbc', 500, 500); }, 5);
+  const v = w.cells[0].vm; return [within(v, -14, -6), f(v) + ' mV'];
+});
+check('Raising extracellular K⁺ to 40 mM depolarises a neuron', 'Vm rises by > 25 mV', (reg) => {
+  const a = sim(reg, (w) => { w.env.setMedium('plasma'); w.spawn('motorNeuron', 500, 500); }, 5).cells[0].vm;
+  const b = sim(reg, (w) => { w.env.setMedium('plasma'); w.env.m.k = 40; w.spawn('motorNeuron', 500, 500); }, 5).cells[0].vm;
+  return [b - a > 25, `${f(a)} → ${f(b)} mV`];
+});
+check('Hodgkin–Huxley action potential overshoot', 'peak > +20 mV, width ≈ 1–3 ms', () => {
+  const r = M.runHH({ duration: 20, stim: [{ t0: 2, t1: 3, I: 20 }] });
+  const peak = Math.max(...r.V);
+  const above = r.t.filter((t, i) => r.V[i] > -30);
+  const width = above.length ? above[above.length - 1] - above[0] : 0;
+  return [peak > 20 && within(width, 0.5, 4), `peak ${f(peak)} mV, width ${f(width, 2)} ms`];
+});
+check('Tetrodotoxin (Na⁺ channel block) abolishes the action potential', 'peak < −40 mV', () => {
+  const peak = Math.max(...M.runHH({ duration: 20, naBlock: 1, stim: [{ t0: 2, t1: 3, I: 20 }] }).V);
+  return [peak < -40, `peak ${f(peak)} mV`];
+});
+// ---------- osmosis ----------
+check('Red blood cells lyse in distilled water', 'lysis within seconds', (reg) => {
+  const w = sim(reg, (w) => { w.env.setMedium('distilled'); for (let i = 0; i < 10; i++) w.spawn('rbc', 300 + i * 20, 500); }, 20, 0.5);
+  const lysed = w.cells.filter((c) => c.lysed).length; return [lysed === 10, `${lysed}/10 lysed`];
+});
+check('Red blood cells stay intact in isotonic plasma', 'no lysis, V/V₀ ≈ 1', (reg) => {
+  const w = sim(reg, (w) => { w.env.setMedium('plasma'); for (let i = 0; i < 10; i++) w.spawn('rbc', 300 + i * 20, 500); }, 20, 0.5);
+  const ok = w.cells.filter((c) => c.alive).length; const v = w.cells[0].vol; return [ok === 10 && within(v, 0.95, 1.05), `${ok}/10 intact, V/V₀ ${f(v, 2)}`];
+});
+check('Red blood cells crenate (shrink) in hypertonic saline (600 mOsm)', 'V/V₀ ≈ 0.7', (reg) => {
+  const w = sim(reg, (w) => { w.env.setMedium('plasma'); w.env.setOsm(600); w.spawn('rbc', 500, 500); }, 20, 0.5);
+  const v = w.cells[0].vol; return [within(v, 0.6, 0.8), `V/V₀ ${f(v, 2)}`];
+});
+check('RBC osmotic fragility: intact at 0.5% NaCl, lysed at 0.35%', 'onset ≈ 0.45%, complete ≈ 0.33%', () => {
+  const osm = (pct) => (pct / 0.9) * 290;
+  const v5 = M.boyleVantHoff(290, osm(0.5), 0.4), v35 = M.boyleVantHoff(290, osm(0.35), 0.4);
+  return [v5 < 1.6 && v35 > 1.6, `V/V₀ 0.5%: ${f(v5, 2)}, 0.35%: ${f(v35, 2)} (lysis > 1.6)`];
+});
+check('0.9% NaCl is ≈ isotonic', '≈ 286–308 mOsm/L', () => { const o = M.osmOf(154, 2, 0.93); return [within(o, 280, 310), f(o, 0) + ' mOsm/L']; });
+// ---------- acid–base ----------
+check('Plasma pH from HCO₃⁻ 24 mM, pCO₂ 40 mmHg', '7.40 (7.35–7.45)', () => { const p = M.solvePH(24, 40, 1, 0); return [within(p, 7.35, 7.45), f(p, 2)]; });
+check('Acute respiratory acidosis (pCO₂ 60 mmHg)', 'pH < 7.35 (≈ 7.22)', () => { const p = M.solvePH(24, 60, 1, 0); return [within(p, 7.15, 7.3), f(p, 2)]; });
+check('Air-equilibrated distilled water is slightly acidic', 'pH ≈ 5.6', () => { const p = M.solvePH(0, 0.3, 0, 0); return [within(p, 5.2, 6.0), f(p, 2)]; });
+check('Culture medium in a 5% CO₂ incubator', 'pH ≈ 7.4', () => { const m = MEDIA.culture; const p = M.solvePH(m.hco3, m.pco2, m.pi, 0); return [within(p, 7.3, 7.5), f(p, 2)]; });
+// ---------- physics / kinetics ----------
+check('Fick diffusion: MSD = 4Dt (2D)', 'measured/expected ≈ 1', () => {
+  const n = 101, g = new Float32Array(n * n); g[50 * n + 50] = 1; const D = 500, t = 2, dx = 5;
+  M.gaussianBlur2D(g, n, n, M.diffusionSigma(D, t, dx));
+  let s = 0, m = 0; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const r2 = ((i - 50) ** 2 + (j - 50) ** 2) * dx * dx; s += g[j * n + i] * r2; m += g[j * n + i]; }
+  const ratio = s / m / M.msd2D(D, t); return [within(ratio, 0.9, 1.1), f(ratio, 3)];
+});
+check('Stokes–Einstein: 1 µm bead diffusion coefficient', '≈ 0.44 µm²/s', () => {
+  const D = (1.38e-23 * 310) / (6 * Math.PI * 1e-3 * 0.5e-6) * 1e12; return [within(D, 0.35, 0.55), f(D, 2) + ' µm²/s'];
+});
+check('Michaelis–Menten: v = Vmax/2 at [S] = Km', '0.50', () => { const v = M.michaelisMenten(2, 1, 2); return [Math.abs(v - 0.5) < 1e-9, f(v, 2)]; });
+check('Enzyme denatures at 60 °C', 'activity < 10% of 37 °C', () => { const r = M.tempActivity(60) / M.tempActivity(37); return [r < 0.1, f(r * 100, 1) + '%']; });
+check('Mitotic index of an asynchronous culture', '≈ 4% (3–5%)', (reg) => {
+  const w = new World(reg, { seed: 9 }); for (let i = 0; i < 2000; i++) w.spawn('fibroblast', 10 + (i % 40) * 45, 10 + Math.floor(i / 40) * 38);
+  const m = w.cells.filter((c) => c.phase === 'M').length / w.cells.length; return [within(m, 0.025, 0.06), f(m * 100) + '%'];
+});
+check('Cell cycle fractions (24 h cycle)', 'G1 46%, S 33%, G2 17%, M 4%', () => { const c = M.cycleFractions(); return [Math.abs(c.G1 - 0.458) < 0.01 && Math.abs(c.M - 0.042) < 0.01, `G1 ${f(c.G1 * 100)}%, S ${f(c.S * 100)}%, G2 ${f(c.G2 * 100)}%, M ${f(c.M * 100)}%`]; });
+check('Mammalian cells die at 46 °C but survive at 37 °C', 'dead in < 1 h at 46 °C', (reg) => {
+  const hot = sim(reg, (w) => { w.env.temp = 46; for (let i = 0; i < 5; i++) w.spawn('fibroblast', 200 + i * 60, 500); }, 3600, 10);
+  const ok = sim(reg, (w) => { for (let i = 0; i < 5; i++) w.spawn('fibroblast', 200 + i * 60, 500); }, 3600, 10);
+  const dh = hot.cells.filter((c) => !c.alive).length, dk = ok.cells.filter((c) => !c.alive).length;
+  return [dh >= 4 && dk === 0, `46 °C: ${dh}/5 dead; 37 °C: ${dk}/5 dead`];
+});
+check('No glucose + no O₂ → ATP collapses in a neuron', 'ATP < 30% of normal', (reg) => {
+  const w = sim(reg, (w) => { w.env.glucose = 0; w.env.o2 = 0; w.spawn('motorNeuron', 500, 500, {}); w.cells[0].lifespanS = Infinity; }, 900, 5);
+  const c = w.cells[0]; return [c.atp < 0.3 || !c.alive, `ATP ${f(c.atp * 100, 0)}%${c.alive ? '' : ' (died)'}`];
+});
+// ---------- physiology models ----------
+check('Insulin lowers blood glucose (Bergman minimal model)', 'glucose falls > 30 mg/dL in 2 h after 10 U SC', () => {
+  const m = M.glucoseModel({ G0: 180, Gb: 180, beta: 0 }); m.insulinSC(10);
+  for (let t = 0; t < 120; t += 0.5) m.step(0.5);
+  return [m.st.G < 150, `180 → ${f(m.st.G, 0)} mg/dL`];
+});
+check('Healthy glucose tolerance: 2 h after 75 g glucose', '< 140 mg/dL (normal OGTT)', () => {
+  const m = M.glucoseModel(); m.meal(75); let peak = 0;
+  for (let t = 0; t < 120; t += 0.5) { m.step(0.5); peak = Math.max(peak, m.st.G); }
+  return [m.st.G < 140 && peak > 120, `peak ${f(peak, 0)}, 2 h ${f(m.st.G, 0)} mg/dL`];
+});
+check('Pharmacokinetics: concentration halves after one half-life (IV)', 'C(t½)/C₀ = 0.50', () => {
+  const pk = { Vd: 10, thalf: 4, route: 'iv' }; const r = M.pkConc(4, pk, [{ t: 0, mg: 100 }]) / M.pkConc(0, pk, [{ t: 0, mg: 100 }]);
+  return [Math.abs(r - 0.5) < 1e-6, f(r, 3)];
+});
+check('Hill dose–response: 50% effect at EC50', '0.50', () => { const e = M.hill(3, 3, 2.5); return [Math.abs(e - 0.5) < 1e-9, f(e, 2)]; });
+check('Radiation LQ model: survival after 2 Gy (α 0.3, β 0.03)', 'SF2 ≈ 0.5', () => { const s = M.lqSurvival(2); return [within(s, 0.45, 0.55), f(s, 2)]; });
+check('Vaccine memory: secondary antibody response is faster and larger', 'peak earlier and ≥ 10× higher', () => {
+  const p = M.antibodyResponse({ memory: false }), s = M.antibodyResponse({ memory: true });
+  const pk = (r) => { let m = 0, t = 0; r.Ab.forEach((v, i) => { if (v > m) { m = v; t = r.t[i]; } }); return [m, t]; };
+  const [pm, pt] = pk(p), [sm, st] = pk(s);
+  return [st < pt && sm > 10 * pm, `primary peak day ${f(pt)}, secondary day ${f(st)}; ratio ${f(sm / pm, 0)}×`];
+});
+check('Autoclave 121 °C × 15 min sterilises (G. stearothermophilus, D₁₂₁ ≈ 1.5 min)', '≥ 6-log (SAL 10⁻⁶) — here 10-log', () => { const r = M.logReduction(15, 121); return [r >= 6, f(r, 1) + ' log₁₀']; });
+check('Centrifuge: 3000 rpm at 10 cm radius', '≈ 1006 × g', () => { const g = M.rcf(3000, 10); return [within(g, 990, 1020), f(g, 0) + ' × g']; });
+check('Gel electrophoresis: smaller DNA migrates farther', '500 bp > 5000 bp', () => { const a = M.gelMigration(500), b = M.gelMigration(5000); return [a > b, `500 bp ${f(a, 2)}, 5 kb ${f(b, 2)}`]; });
+check('Disk diffusion: lower MIC gives a larger zone', 'zone(MIC 0.25) > zone(MIC 8)', () => { const a = M.zoneDiameterMM({ diskUg: 10, mic: 0.25 }), b = M.zoneDiameterMM({ diskUg: 10, mic: 8 }); return [a > b + 5, `${f(a, 0)} mm vs ${f(b, 0)} mm`]; });
+check('PCR: 30 cycles at 95% efficiency', '≈ 10⁸–10⁹-fold from 1 copy (before plateau)', () => { const c = M.pcrCopies(1, 30, 0.95, 1e15).at(-1); return [within(Math.log10(c), 8, 9.2), '10^' + f(Math.log10(c), 2)]; });
+
+export function runAccuracyChecks(reg) {
+  return CHECKS.map((c) => {
+    try { const [pass, got] = c.fn(reg); return { name: c.name, expected: c.expected, got, pass: !!pass }; }
+    catch (e) { return { name: c.name, expected: c.expected, got: 'error: ' + e.message, pass: false }; }
+  });
+}
