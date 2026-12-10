@@ -5,7 +5,7 @@ import { mammal } from './cells_human.js';
 
 const animal = (id, d) => mammal(id, d);
 const PLANT_T = ['cellulose-wall', 'tubulin', 'actin', 'DNA', 'RNApolII', 'mito', 'chloroplast', 'H-ATPase', 'membrane-lipid', 'protein'];
-function plant(id, d) {
+export function plant(id, d) {
   const p = d.phys || {};
   return {
     id, group: 'plant', kingdomName: 'plant', organism: d.organism || 'Flowering plant (angiosperm)', ...d,
@@ -21,7 +21,7 @@ function plant(id, d) {
   };
 }
 const BACT_T = ['peptidoglycan', '30S', '50S', 'gyrase', 'rpoB', 'DHPS', 'membrane-lipid', 'protein', 'bact-DNA'];
-function bacterium(id, d) {
+export function bacterium(id, d) {
   const p = d.phys || {};
   return {
     id, group: 'microbe', kingdomName: d.kingdomName || 'bacteria', ...d,
@@ -37,7 +37,7 @@ function bacterium(id, d) {
   };
 }
 const EUK_MICRO_T = ['tubulin', 'actin', 'DNA', 'RNApolII', 'mito', 'membrane-lipid', 'protein', '80S'];
-function eukMicrobe(id, d) {
+export function eukMicrobe(id, d) {
   const p = d.phys || {};
   return {
     id, group: 'microbe', kingdomName: d.kingdomName, ...d,
@@ -51,7 +51,7 @@ function eukMicrobe(id, d) {
     targets: [...EUK_MICRO_T, ...(d.targets || [])].filter((t) => !(d.lacks || []).includes(t)), behaviors: d.behaviors || [], receptors: d.receptors || [], organelles: d.organelles,
   };
 }
-function virus(id, d) {
+export function virus(id, d) {
   const p = d.phys || {};
   return {
     id, group: 'microbe', kingdomName: 'virus', ...d,

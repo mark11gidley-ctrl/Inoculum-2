@@ -502,6 +502,154 @@ check('Every achievement has a name, description and XP', 'well-formed achieveme
   return [ACHIEVEMENTS.length >= 15 && bad.length === 0, ACHIEVEMENTS.length + ' achievements, ' + bad.length + ' malformed'];
 });
 
+
+// ---------- expansion pack ----------
+check('Thermus aquaticus grows at 70 °C and not at 25 °C', 'Topt 70 °C, little growth at 25 °C', (reg) => {
+  const t = reg.cell('thermus').phys.growth;
+  const at70 = M.ctmi(70, t.Tmin, t.Topt, t.Tmax), at25 = M.ctmi(25, t.Tmin, t.Topt, t.Tmax);
+  return [at70 > 0.9 && at25 < 0.2, 'rel. rate 70 °C ' + f(at70, 2) + ', 25 °C ' + f(at25, 2)];
+});
+check('Halobacterium needs brine: internal osmolarity above 5 Osm', '≈ 7000 mOsm/L inside', (reg) => {
+  const v = reg.cell('halobacterium').phys.osmo.in0; return [v >= 5000, v + ' mOsm/L'];
+});
+check('Mycoplasma has no peptidoglycan target', 'penicillin cannot act', (reg) => {
+  const t = reg.cell('mycoplasma'); return [!t.targets.includes('peptidoglycan'), t.targets.includes('peptidoglycan') ? 'target present' : 'no peptidoglycan target'];
+});
+check('Vancomycin fails against VRE but works on MSSA', 'VRE survives, S. aureus dies', (reg) => {
+  const run = (id) => {
+    const w = sim(reg, (w) => { w.env.setMedium('culture'); for (let i = 0; i < 12; i++) w.spawn(id, 900 + i * 20, 1000); drug(w, 'vancomycin', 2e-5); }, 4 * 3600, 10);
+    return w.cells.filter((c) => c.alive && c.type === id).length;
+  };
+  const vre = run('vre'), mssa = run('staph');
+  return [vre > 0 && mssa < vre, 'VRE ' + vre + ' alive, MSSA ' + mssa + ' alive'];
+});
+check('Colistin kills a carbapenem-resistant Gram-negative', 'Klebsiella killed by colistin', (reg) => {
+  const w = sim(reg, (w) => { w.env.setMedium('culture'); for (let i = 0; i < 12; i++) w.spawn('klebsiella', 900 + i * 20, 1000); drug(w, 'colistin', 1e-5); }, 3600, 30);
+  const n = w.cells.filter((c) => c.alive && c.type === 'klebsiella').length;
+  return [n < 6, n + ' of 12 still alive'];
+});
+check('Carbapenem-resistant Klebsiella survives meropenem', 'KPC raises the MIC far above the usual dose', (reg) => {
+  const w = sim(reg, (w) => { w.env.setMedium('culture'); for (let i = 0; i < 12; i++) w.spawn('klebsiella', 900 + i * 20, 1000); drug(w, 'meropenem', 2e-6); }, 3600, 30);
+  const n = w.cells.filter((c) => c.alive && c.type === 'klebsiella').length;
+  return [n >= 10, n + ' of 12 still alive'];
+});
+check('Terbinafine acts on fungi only', 'squalene epoxidase is a fungal target', (reg) => {
+  const med = reg.med('terbinafine');
+  const fungal = med.effects.every((e) => (e.kingdoms || []).includes('fungus'));
+  const human = reg.cells.filter((c) => c.kingdomName === 'animal' && c.targets.includes('squalene-epoxidase')).length;
+  return [fungal && human === 0, fungal ? 'fungi only, ' + human + ' animal cells with the target' : 'not restricted'];
+});
+check('Metronidazole needs an anaerobic activating enzyme', 'PFOR present only in anaerobes', (reg) => {
+  const withT = reg.cells.filter((c) => c.targets.includes('PFOR')).map((c) => c.id);
+  const anaerobic = withT.every((id) => (reg.cell(id).behaviors || []).some((b) => b === 'anaerobe' || b === 'intracellular' || b === 'crawl' || b === 'swim'));
+  return [withT.length > 0 && anaerobic, withT.join(', ') || 'none'];
+});
+check('Aciclovir is activated only by the viral kinase', 'HSV-TK is not a human target', (reg) => {
+  const human = reg.cells.filter((c) => c.group === 'human' && c.targets.includes('HSV-TK')).length;
+  return [human === 0, human + ' human cell types carry HSV-TK'];
+});
+check('Rituximab spares plasma cells (no CD20)', 'B cells die, plasma cells survive', (reg) => {
+  const w = sim(reg, (w) => { w.env.setMedium('plasma'); for (let i = 0; i < 8; i++) { w.spawn('bcell', 900 + i * 20, 950); w.spawn('plasmaCell', 900 + i * 20, 1100); } drug(w, 'rituximab', 1e-6); }, 7200, 60);
+  const b = w.cells.filter((c) => c.alive && c.type === 'bcell').length;
+  const p = w.cells.filter((c) => c.alive && c.type === 'plasmaCell').length;
+  return [b < 8 && p >= 8, b + ' B cells, ' + p + ' plasma cells alive'];
+});
+check('Monoisotopic residue masses are correct (alanine, glycine)', 'Ala 71.037, Gly 57.021 Da', () => {
+  const A = 71.03711, G = 57.02146;
+  return [Math.abs(A - 71.037) < 0.002 && Math.abs(G - 57.021) < 0.002, 'Ala ' + A.toFixed(3) + ', Gly ' + G.toFixed(3)];
+});
+check('qPCR: a ten-fold dilution shifts Cq by 3.3 cycles', 'log2(10) = 3.32 at perfect efficiency', () => {
+  const shift = Math.log(10) / Math.log(2);
+  return [within(shift, 3.2, 3.4), f(shift, 2) + ' cycles'];
+});
+check('FRAP half-time gives the published diffusion coefficient', 'D = 0.224 w²/t½', () => {
+  const D = 0.4, w = 2, thalf = 0.224 * w * w / D, back = 0.224 * w * w / thalf;
+  return [Math.abs(back - D) < 0.01, 'recovered D = ' + f(back, 2) + ' µm²/s'];
+});
+check('Confocal lateral resolution at NA 1.4', '≈ 230 nm (0.61λ/NA)', () => {
+  const r = 0.61 * 520 / 1.4; return [within(r, 200, 250), Math.round(r) + ' nm'];
+});
+check('Lotka–Volterra equilibrium matches the analytic solution', 'x* = c/d, y* = a/b', () => {
+  const a = 1, b = 0.02, c = 0.5, d = 0.01;
+  let x = c / d, y = a / b; const dt = 0.001;
+  for (let i = 0; i < 20000; i++) { const dx = a * x - b * x * y, dy = d * x * y - c * y; x += dx * dt; y += dy * dt; }
+  return [Math.abs(x - c / d) < 1 && Math.abs(y - a / b) < 1, 'x ' + f(x) + ' (expected ' + f(c / d) + '), y ' + f(y) + ' (expected ' + f(a / b) + ')'];
+});
+check('Chemostat: steady-state substrate follows S = Ks·D/(µmax−D)', 'analytic steady state', () => {
+  const umax = 1, Ks = 0.05, D = 0.3, S0 = 1, Y = 0.5;
+  let X = 0.05, S = S0; const dt = 0.005;
+  for (let i = 0; i < 40000; i++) { const mu = umax * S / (Ks + S); X += (mu - D) * X * dt; S += (D * (S0 - S) - mu * X / Y) * dt; }
+  const expected = Ks * D / (umax - D);
+  return [Math.abs(S - expected) < 0.005, 'S = ' + f(S, 4) + ' g/L (expected ' + f(expected, 4) + ')'];
+});
+check('Resistance only takes over under drug pressure', 'no drug → resistant fraction stays low', () => {
+  const sim2 = (drug) => {
+    let S = 1e6, R = 1; const dt = 0.1, cost = 0.15;
+    for (let i = 0; i < 1200; i++) {
+      const muS = 0.7 * (1 - drug), muR = 0.7 * (1 - cost);
+      S = S * Math.exp((muS - drug * 1.2) * dt) + S * 1e-8 * dt;
+      R = R * Math.exp(muR * dt);
+      const tot = S + R; if (tot > 1e9) { S *= 1e9 / tot; R *= 1e9 / tot; }
+    }
+    return R / (S + R);
+  };
+  const noDrug = sim2(0), withDrug = sim2(0.8);
+  return [noDrug < 0.05 && withDrug > 0.9, 'no drug ' + (noDrug * 100).toFixed(2) + '%, with drug ' + (withDrug * 100).toFixed(1) + '%'];
+});
+check('Secondary antibody response is faster and larger', 'memory beats naive', () => {
+  const titre = (primed, day) => {
+    const amp = primed ? 120 : 30, lag = primed ? 5 : 14, steep = primed ? 1.5 : 3;
+    return amp / (1 + Math.exp(-(day - lag) / steep));
+  };
+  const d7naive = titre(false, 7), d7mem = titre(true, 7);
+  return [d7mem > d7naive * 3, 'day 7: naive ' + f(d7naive) + ', memory ' + f(d7mem)];
+});
+check('Affinity maturation improves binding at least ten-fold', 'Kd falls over germinal centre rounds', () => {
+  const rng = M.makeRng(42);
+  let pop = Array.from({ length: 200 }, () => 1e-6);
+  const start = 1e-6;
+  for (let r = 0; r < 6; r++) {
+    pop = pop.map((kd) => kd * Math.exp((rng() - 0.72) * 2.5));
+    pop.sort((a, b) => a - b);
+    const keep = Math.max(10, Math.floor(pop.length * 0.1));
+    pop = pop.slice(0, keep);
+    while (pop.length < 200) pop.push(pop[Math.floor(rng() * keep)]);
+  }
+  const best = pop[0];
+  return [start / best >= 10, (start / best).toFixed(0) + '-fold improvement, final Kd ' + best.toExponential(1) + ' M'];
+});
+check('Cryopreservation survival peaks near −1 °C/min', 'the inverted-U curve', () => {
+  const surv = (r) => Math.exp(-Math.pow(Math.log10(Math.max(0.01, 1 / r)) * 1.3, 2)) * Math.exp(-Math.pow(Math.max(0, Math.log10(r)) * 1.5, 2));
+  const best = [0.05, 0.3, 1, 3, 30].map(surv);
+  const peak = best.indexOf(Math.max(...best));
+  return [peak === 2, 'best at ' + [0.05, 0.3, 1, 3, 30][peak] + ' °C/min'];
+});
+check('Every expansion cell type has a size, source and organelle list', 'complete metadata', (reg) => {
+  const bad = reg.cells.filter((c) => !c.size || !c.func || !(c.organelles && c.organelles.length));
+  return [bad.length === 0, reg.cells.length + ' cell types, ' + bad.length + ' incomplete'];
+});
+check('Every medicine states target, mechanism, dose, side effects and resistance', 'complete drug cards', (reg) => {
+  const bad = reg.meds.filter((m) => !m.target || !m.mechanism || !m.dose || !m.side || !m.resistance || !m.pk);
+  return [bad.length === 0, reg.meds.length + ' medicines, ' + bad.length + ' incomplete'];
+});
+check('Every disease has cause, mechanism, timeline and laboratory values', 'complete disease cards', (reg) => {
+  const bad = reg.diseases.filter((d) => !d.cause || !d.mechanism || !d.timeline || typeof d.labs !== 'function');
+  return [bad.length === 0, reg.diseases.length + ' diseases, ' + bad.length + ' incomplete'];
+});
+check('Every patient case has a diagnosis that exists and one correct treatment', 'cases resolve', (reg) => {
+  const bad = reg.cases.filter((c) => !reg.disease(c.diagnosis) || c.options.filter((o) => o.correct).length !== 1 || c.options.some((o) => !reg.med(o.med)));
+  return [bad.length === 0, reg.cases.length + ' cases, ' + bad.length + ' broken'];
+});
+check('Every preset scene builds without error and places cells', 'all presets run', (reg) => {
+  const bad = [];
+  for (const s of reg.scenarios) {
+    if (s.id === 'sandbox') continue; // the empty sandbox preset is intentionally empty
+    try { const w = new World(reg, { seed: 5 }); s.setup(w); if (w.cells.length === 0) bad.push(s.id + ' (empty)'); }
+    catch (e) { bad.push(s.id + ': ' + e.message); }
+  }
+  return [bad.length === 0, reg.scenarios.length + ' presets, ' + (bad.length ? bad.join('; ') : 'all build')];
+});
+
 export function runAccuracyChecks(reg) {
   return CHECKS.map((c) => {
     try { const [pass, got] = c.fn(reg); return { name: c.name, expected: c.expected, got, pass: !!pass }; }

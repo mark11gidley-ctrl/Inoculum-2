@@ -2,7 +2,9 @@
 const s = (id, name, glyph, nodes) => ({ id, name, glyph, nodes });
 const n = (id, name, cost, desc, unlocks = {}) => ({ id, name, cost, desc, unlocks });
 
-export const SKILLS = [
+import { SKILLS2, ACHIEVEMENTS2 } from './skills2.js';
+
+const SKILLS_CORE = [
   s('microscopy', 'Microscopy', '🔬', [
     n('scope1', 'Light microscope', 0, 'Objectives, focus and the iris diaphragm.', { tools: ['microscope'] }),
     n('scope2', 'Contrast methods', 60, 'Phase contrast, darkfield and DIC for living, unstained cells.', { tools: ['hemocytometer'] }),
@@ -75,7 +77,9 @@ export const SKILLS = [
   ]),
 ];
 
-export const ACHIEVEMENTS = [
+export const SKILLS = [...SKILLS_CORE, ...SKILLS2];
+
+const ACH_CORE = [
   { id: 'firstcell', name: 'First cell', desc: 'Place a cell in the dish.', xp: 10 },
   { id: 'lysis', name: 'Osmotic lysis', desc: 'Burst a red blood cell in distilled water.', xp: 20 },
   { id: 'spike', name: 'All or nothing', desc: 'Trigger an action potential.', xp: 25 },
@@ -95,3 +99,5 @@ export const ACHIEVEMENTS = [
   { id: 'explorer', name: 'Explorer', desc: 'Open 20 different encyclopedia entries.', xp: 50 },
   { id: 'master', name: 'Polymath', desc: 'Unlock a node in every skill tree.', xp: 150 },
 ];
+
+export const ACHIEVEMENTS = [...ACH_CORE, ...ACHIEVEMENTS2];

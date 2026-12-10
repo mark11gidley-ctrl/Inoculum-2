@@ -1,0 +1,120 @@
+// DOCTOR MODE patient cases — expansion pack. Teaching material only, not medical advice.
+const k = (id, o) => ({ id, ...o });
+
+export const CASES2 = [
+  k('case-cdiff', {
+    title: 'Diarrhoea after a course of antibiotics',
+    presentation: 'A 74-year-old developed profuse watery diarrhoea and cramps six days after finishing co-amoxiclav for a chest infection. Up to twelve stools a day, abdominal tenderness, no blood.',
+    vitals: { Temperature: '38.4 °C', 'Heart rate': '104/min', 'Blood pressure': '104/62 mmHg', 'O₂ saturation': '96%' },
+    tests: {
+      'Stool C. difficile toxin PCR': 'Positive for toxin B gene',
+      'Stool culture (other pathogens)': 'No Salmonella, Shigella or Campylobacter',
+      'Full blood count': 'WCC 19.5 ×10⁹/L',
+      'Creatinine': '148 µmol/L (baseline 82)',
+      'Abdominal X-ray': 'No colonic dilatation',
+    },
+    diagnosis: 'cdiffcolitis', disease: 'cdiffcolitis',
+    options: [
+      { med: 'metronidazole', mg: 400, every: 8, n: 30, correct: true, outcome: 'Reasonable and effective here: metronidazole is activated only by anaerobic metabolism, so it hits C. difficile and leaves aerobes alone. Current guidelines prefer oral vancomycin or fidaxomicin first line, with metronidazole as an alternative.' },
+      { med: 'cipro', mg: 500, every: 12, n: 14, correct: false, outcome: 'Wrong and harmful: fluoroquinolones are one of the antibiotic classes that cause C. difficile colitis in the first place. The diarrhoea worsens.' },
+      { med: 'ors', mg: 1000, every: 4, n: 20, correct: false, outcome: 'Rehydration is necessary but not sufficient — with a white count of 19.5 and rising creatinine this is severe disease and needs specific treatment.' },
+    ],
+    teaching: 'Stop the precipitating antibiotic where possible. Severity is judged by white cell count, creatinine and albumin. Alcohol gel does not kill the spores — soap and water.',
+  }),
+  k('case-thyroid', {
+    title: 'Tired, cold and gaining weight',
+    presentation: 'A 46-year-old reports six months of fatigue, cold intolerance, constipation and 6 kg weight gain. The skin is dry and the pulse slow. There is a firm, non-tender goitre.',
+    vitals: { Temperature: '36.1 °C', 'Heart rate': '54/min', 'Blood pressure': '134/86 mmHg', 'O₂ saturation': '99%' },
+    tests: {
+      'TSH': '28.4 mIU/L (0.4–4.0)',
+      'Free T4': '7.2 pmol/L (9–25)',
+      'Anti-TPO antibodies': '640 IU/mL (<35)',
+      'Cholesterol': '7.1 mmol/L',
+      'Full blood count': 'Mild normocytic anaemia',
+    },
+    diagnosis: 'hypothyroid', disease: 'hypothyroid',
+    options: [
+      { med: 'levothyroxine', mg: 100, every: 24, n: 90, correct: true, outcome: 'Correct. Start levothyroxine about 1.6 µg/kg daily, taken fasting, and recheck TSH after six weeks — the pituitary takes that long to re-equilibrate.' },
+      { med: 'prednisone', mg: 20, every: 24, n: 14, correct: false, outcome: 'No. Steroids do not treat autoimmune thyroiditis, and they add their own harms. The patient stays hypothyroid.' },
+      { med: 'metformin', mg: 500, every: 12, n: 60, correct: false, outcome: 'Treats the wrong problem: the weight gain here is hypothyroid, not diabetic. Glucose was normal.' },
+    ],
+    teaching: 'A high TSH with a low free T4 is primary hypothyroidism; anti-TPO antibodies identify Hashimoto thyroiditis. Replace, then titrate by TSH, not by symptoms alone.',
+  }),
+  k('case-stroke', {
+    title: 'Sudden weakness down one side',
+    presentation: 'A 68-year-old developed right arm weakness and slurred speech 90 minutes ago, witnessed by a partner who noted the exact time. Face droops on the right. No headache.',
+    vitals: { Temperature: '36.8 °C', 'Heart rate': '88/min irregular', 'Blood pressure': '168/94 mmHg', 'O₂ saturation': '97%' },
+    tests: {
+      'CT head (non-contrast)': 'No haemorrhage; early loss of grey–white differentiation left MCA territory',
+      'CT angiography': 'Left middle cerebral artery M1 occlusion',
+      'Glucose': '7.8 mmol/L',
+      'INR': '1.1',
+      'ECG': 'Atrial fibrillation',
+    },
+    diagnosis: 'stroke', disease: 'stroke',
+    options: [
+      { med: 'aspirin', mg: 300, every: 24, n: 14, correct: true, outcome: 'Appropriate as part of acute care once haemorrhage is excluded — though the definitive treatments here are thrombolysis within 4.5 h and thrombectomy for this M1 occlusion. Aspirin is started afterwards, and anticoagulation later for the atrial fibrillation.' },
+      { med: 'epinephrine', mg: 1, every: 6, n: 2, correct: false, outcome: 'Dangerous: raising blood pressure and heart rate in acute stroke does not reperfuse the penumbra and risks haemorrhagic transformation.' },
+      { med: 'insulinDrug', mg: 10, every: 6, n: 4, correct: false, outcome: 'Tight glucose control is not the priority, and hypoglycaemia makes stroke outcomes worse. A glucose of 7.8 needs monitoring, not insulin.' },
+    ],
+    teaching: 'Two million neurons are lost per minute. Exclude haemorrhage, then reperfuse: thrombolysis to 4.5 h, thrombectomy to 24 h in selected patients. Find the cause — here, atrial fibrillation.',
+  }),
+  k('case-myeloma', {
+    title: 'Back pain, anaemia and a high calcium',
+    presentation: 'A 71-year-old has three months of worsening back pain, fatigue and constipation. No trauma. Recent fracture of a rib after coughing.',
+    vitals: { Temperature: '36.6 °C', 'Heart rate': '92/min', 'Blood pressure': '128/76 mmHg', 'O₂ saturation': '98%' },
+    tests: {
+      'Serum protein electrophoresis': 'IgG kappa paraprotein 42 g/L',
+      'Serum free light chain ratio': 'κ:λ 86 (0.26–1.65)',
+      'Corrected calcium': '2.92 mmol/L',
+      'Creatinine': '198 µmol/L',
+      'Haemoglobin': '9.1 g/dL',
+      'Skeletal survey': 'Lytic lesions in skull and vertebrae',
+    },
+    diagnosis: 'myeloma', disease: 'myeloma',
+    options: [
+      { med: 'bortezomib', mg: 2, every: 72, n: 8, correct: true, outcome: 'Correct principle: proteasome inhibition is selectively lethal to plasma cells, which already run their ER at capacity. Given with dexamethasone and usually a third agent, alongside bisphosphonates and hydration.' },
+      { med: 'ironsupp', mg: 200, every: 24, n: 90, correct: false, outcome: 'The anaemia is marrow replacement and renal failure, not iron deficiency. Ferritin was normal; iron does nothing.' },
+      { med: 'ibuprofen', mg: 400, every: 8, n: 30, correct: false, outcome: 'Harmful: NSAIDs worsen the myeloma kidney, which is already injured by light chains and hypercalcaemia.' },
+    ],
+    teaching: 'The CRAB features define myeloma needing treatment: hyperCalcaemia, Renal failure, Anaemia, Bone lesions. A normal bone scan does not exclude it — the lesions are lytic, so use X-rays or CT.',
+  }),
+  k('case-asthma', {
+    title: 'A night-time wheeze in a teenager',
+    presentation: 'A 15-year-old has three months of night cough and wheeze, worse after exercise and when visiting a house with a cat. Today: breathless, speaking in short sentences.',
+    vitals: { Temperature: '36.7 °C', 'Heart rate': '112/min', 'Respiratory rate': '26/min', 'O₂ saturation': '93%', 'Peak flow': '52% of predicted' },
+    tests: {
+      'Peak flow before and after bronchodilator': '52% → 74% predicted (22% reversibility)',
+      'Fractional exhaled NO': '48 ppb (<25)',
+      'Blood eosinophils': '0.68 ×10⁹/L',
+      'Chest X-ray': 'Hyperinflated, no consolidation',
+      'Spirometry FEV₁/FVC': '0.68',
+    },
+    diagnosis: 'asthma', disease: 'asthma',
+    options: [
+      { med: 'salbutamol', mg: 5, every: 4, n: 12, correct: true, outcome: 'Correct for the acute attack: β₂ agonism relaxes airway smooth muscle within minutes. It must be paired with an inhaled corticosteroid — reliever-only treatment is associated with worse outcomes.' },
+      { med: 'propranolol', mg: 40, every: 8, n: 14, correct: false, outcome: 'Dangerous: a non-selective β-blocker blocks the same β₂ receptors salbutamol works through and can cause life-threatening bronchospasm.' },
+      { med: 'penicillin', mg: 500, every: 8, n: 7, correct: false, outcome: 'No infection here — the chest X-ray is clear and this is reversible airflow obstruction. Antibiotics do nothing.' },
+    ],
+    teaching: 'Reversibility of 12% or more, raised exhaled nitric oxide and eosinophilia point to type 2 airway inflammation. Every asthma patient needs an inhaled steroid, not a reliever alone.',
+  }),
+  k('case-uti', {
+    title: 'Burning on passing urine',
+    presentation: 'A 24-year-old has two days of dysuria, frequency and suprapubic discomfort. No fever, no loin pain, no vaginal discharge. Not pregnant.',
+    vitals: { Temperature: '36.9 °C', 'Heart rate': '78/min', 'Blood pressure': '118/72 mmHg', 'O₂ saturation': '99%' },
+    tests: {
+      'Urine dipstick': 'Leukocyte esterase positive, nitrite positive, blood trace',
+      'Urine microscopy': '85 white cells/µL, Gram-negative rods seen',
+      'Urine culture': 'E. coli >10⁵ CFU/mL, sensitive to trimethoprim and nitrofurantoin',
+      'Pregnancy test': 'Negative',
+      'Renal ultrasound': 'Normal — not indicated in simple cystitis',
+    },
+    diagnosis: 'uti', disease: 'uti',
+    options: [
+      { med: 'cotrimoxazole', mg: 960, every: 12, n: 6, correct: true, outcome: 'Appropriate where local resistance is low: three days is enough for uncomplicated cystitis in a non-pregnant woman. Nitrofurantoin is the usual first choice in many guidelines.' },
+      { med: 'meropenem', mg: 1000, every: 8, n: 21, correct: false, outcome: 'Grossly excessive: an intravenous carbapenem for simple cystitis wastes the last-line agent and risks C. difficile. Reserve carbapenems for resistant or severe infection.' },
+      { med: 'vancomycin', mg: 1000, every: 12, n: 7, correct: false, outcome: 'Fails: vancomycin cannot cross the Gram-negative outer membrane, so E. coli is intrinsically resistant. The symptoms continue.' },
+    ],
+    teaching: 'Treat uncomplicated cystitis short and narrow. Fever, rigors or loin pain mean pyelonephritis and change the drug, the route and the duration.',
+  }),
+];

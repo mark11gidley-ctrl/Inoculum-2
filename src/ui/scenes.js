@@ -2,7 +2,7 @@
 import { h, esc, openModal, slider, toast, download } from './dom.js';
 import { log } from './notebook.js';
 import { setGraphView } from './graphs.js';
-import { SCENARIOS } from '../data/scenarios.js';
+import { SCENARIOS } from '../data/extra.js';
 import { runAccuracyChecks } from '../sim/accuracy.js';
 
 export function installScenes(app, api) {

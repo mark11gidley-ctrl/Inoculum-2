@@ -22,6 +22,7 @@ export function installLabTools(app, api) {
     elisa: elisaBench, western: westernBench, agar: agarBench, disk: diskBench, gram: gramBench, autoclave: autoclaveBench,
   };
   for (const t of reg.tools) {
+    if (!BENCH[t.id]) continue; // benches added by other modules register themselves
     app.tools.push({
       id: t.id, name: t.name, sub: t.sub, cat: t.cat, glyph: t.glyph, color: '#4fd1c5',
       tip: () => `<b>${esc(t.name)}</b><div>${esc(t.desc)}</div>`,
@@ -29,7 +30,7 @@ export function installLabTools(app, api) {
       info: () => { app.visited?.add(t.id); openBench(app, t, BENCH[t.id]); },
     });
   }
-  app.openBench = (id) => { const t = reg.tools.find((x) => x.id === id); if (t) openBench(app, t, BENCH[id]); };
+  app.openBench = (id) => { const t = reg.tools.find((x) => x.id === id); if (t && BENCH[id]) openBench(app, t, BENCH[id]); };
 }
 
 function openBench(app, t, builder) {

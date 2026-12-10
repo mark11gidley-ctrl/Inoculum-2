@@ -44,18 +44,21 @@ It prints every check with the simulated value and exits non-zero if any fails.
 
 | | Count | Notes |
 |---|---|---|
-| Cell types | 102 | 48 human, 10 fish, 17 plant, 6 other animals, 21 microbes |
-| Chemicals | 62 | ions, buffers, nutrients, hormones, neurotransmitters, plant hormones, inhibitors, lab reagents, stains |
-| Diseases | 34 | genetic, infectious, cancer, metabolic, immune, neurological, blood and heart, plant and fish |
-| Medicines | 39 | with target, mechanism, pharmacokinetics, side effects and resistance |
-| Laboratory instruments | 19 | microscopes, centrifuge, haemocytometer, patch clamp, gels, PCR, ELISA, blots, plates, autoclave |
+| Cell types | 186 | 77 human (incl. 4 immortal cell lines), 10 fish, 23 plant, 14 other animals, 62 microbes — 29 bacteria, 3 archaea, 6 fungi, 10 protists, 14 viruses |
+| Chemicals | 114 | ions, buffers, nutrients, hormones, neurotransmitters, plant hormones, inhibitors, lab reagents, stains |
+| Diseases | 71 | genetic, infectious, cancer, metabolic, immune, neurological, blood and heart, plant and fish |
+| Medicines | 78 | with target, mechanism, pharmacokinetics, side effects and resistance |
+| Laboratory instruments | 33 | microscopes (bright-field to confocal, super-resolution and EM), FRAP, microinjection, electroporation, cryostorage, centrifuge, haemocytometer, patch clamp, microelectrode array, gels, PCR and qPCR, Sanger sequencing, chromatography, mass spectrometry, ELISA, blots, MIC panels, blood films, Ames test, plates, autoclave |
 | Molecular benches | 6 | central dogma, mutation tool, karyotype, Punnett square, CRISPR, GFP reporter |
 | Tissues | 11 | skin, heart, nerve network, capillary, gut, alveoli, nephron, bone, leaf, root, fish gill |
+| Pathway explorers | 13 | glycolysis, TCA, respiratory chain, pentose phosphate, β-oxidation, urea cycle, Calvin cycle, light reactions, insulin, GPCR, MAPK, apoptosis, action potential |
+| Ecology models | 6 | predator–prey, chemostat, quorum sensing, resistance selection, nitrogen cycle, microbiome |
+| Immunology models | 5 | infection timeline, clonal selection, affinity maturation, vaccination, tolerance |
 | Whole systems | 6 | glucose–insulin, immunity, clotting, neuromuscular junction, plant water, fish osmoregulation |
-| Patient cases | 8 | Doctor Mode: order tests, diagnose, prescribe, see the outcome |
-| Presets | 14 | ready-made scenes |
-| Challenges / quizzes / achievements | 65 / 32 / 18 | with XP and 11 skill trees |
-| Accuracy checks | 94 | run from the interface or `npm test` |
+| Patient cases | 14 | Doctor Mode: order tests, diagnose, prescribe, see the outcome |
+| Presets | 24 | ready-made scenes |
+| Challenges / quizzes / achievements | 126 / 62 / 28 | with XP and 14 skill trees |
+| Accuracy checks | 119 | run from the interface or `npm test` |
 
 ---
 

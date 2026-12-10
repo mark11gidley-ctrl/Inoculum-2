@@ -3,7 +3,9 @@ const c = (id, skill, name, task, test, xp = 30, setup = null) => ({ id, skill, 
 const alive = (w, t) => w.cells.filter((x) => x.alive && x.type === t).length;
 const any = (w, f) => w.cells.some((x) => x.alive && f(x, w.typeOf(x)));
 
-export const CHALLENGES = [
+import { CHALLENGES2, QUIZZES2 } from './challenges2.js';
+
+const CHALLENGES_CORE = [
   // --- microscopy ---
   c('ch-scope-oil', 'microscopy', 'Oil immersion', 'View bacteria at 100× oil immersion.', (a) => a.cam.zoom > 3 && a.world.cells.some((x) => a.world.typeOf(x).kingdomName === 'bacteria'), 20),
   c('ch-scope-phase', 'microscopy', 'Phase contrast', 'Switch to phase contrast to see living unstained cells.', (a) => a.mode === 2, 15),
@@ -88,7 +90,9 @@ export const CHALLENGES = [
   c('ch-ich', 'marine', 'Cold cure', 'Slow an ich outbreak by lowering the temperature.', (a) => a.disease?.has('ich') && a.world.env.temp < 15, 35),
 ];
 
-export const QUIZZES = [
+export const CHALLENGES = [...CHALLENGES_CORE, ...CHALLENGES2];
+
+const QUIZZES_CORE = [
   { skill: 'cellbio', q: 'A red blood cell is placed in distilled water. What happens?', opts: ['It shrinks', 'It bursts', 'Nothing changes', 'It divides'], a: 1, why: 'Water moves in down its osmotic gradient. The red cell has no wall, so it swells and lyses — haemolysis. It would shrink (crenate) in a hypertonic solution instead.' },
   { skill: 'cellbio', q: 'Roughly what is the resting membrane potential of a typical neuron?', opts: ['0 mV', '+40 mV', '−70 mV', '−160 mV'], a: 2, why: 'About −70 mV, set mostly by the potassium gradient. The Nernst potential for K⁺ is around −90 mV; sodium leak brings the resting value up a little.' },
   { skill: 'cellbio', q: 'Which process makes the most ATP per glucose?', opts: ['Glycolysis', 'Fermentation', 'Oxidative phosphorylation', 'The citric acid cycle alone'], a: 2, why: 'Oxidative phosphorylation yields about 26 of roughly 30 ATP per glucose. Glycolysis nets 2, and fermentation stops there.' },
@@ -122,3 +126,5 @@ export const QUIZZES = [
   { skill: 'microscopy', q: 'The resolution limit of a light microscope is about:', opts: ['0.2 nm', '2 nm', '200 nm', '2 µm'], a: 2, why: 'About 200–270 nm, set by diffraction (d = 0.61λ/NA). Bacteria are visible; ribosomes need an electron microscope or super-resolution methods.' },
   { skill: 'microscopy', q: 'Closing the iris diaphragm:', opts: ['Increases contrast but lowers resolution', 'Increases both', 'Increases resolution only', 'Changes magnification'], a: 0, why: 'It narrows the illumination cone, which lowers the working numerical aperture: more contrast, less detail. Köhler illumination is the compromise.' },
 ];
+
+export const QUIZZES = [...QUIZZES_CORE, ...QUIZZES2];
