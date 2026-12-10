@@ -45,7 +45,7 @@ function eukMicrobe(id, d) {
       vmFixed: p.vmFixed ?? -120, vm: p.vm || V(p.vmFixed ?? -120, 'mV', null, 'alberts'),
       mito: true, atp: V(2, 'mM', [1, 5], 'bionumbers'), altFuel: p.altFuel ?? 0.2, glyCap: 0.6, photo: p.photo,
       osmo: { b: 0.3, wall: !!p.wall, in0: p.in0 ?? 300, lyse: 1.9, wallMax: 1.04, tau: 30 }, temp: p.temp || { opt: 30, max: 40 },
-      growth: p.growth, mutRates: p.mutRates, lifespan: null, speed: p.speed || V(0, 'µm/s', null, 'sim'), pHrange: p.pHrange || [4, 9],
+      growth: p.growth, mutRates: p.mutRates, infect: p.infect, halfLife: p.halfLife, lifespan: null, speed: p.speed || V(0, 'µm/s', null, 'sim'), pHrange: p.pHrange || [4, 9],
       ...p.extra,
     },
     targets: [...EUK_MICRO_T, ...(d.targets || [])].filter((t) => !(d.lacks || []).includes(t)), behaviors: d.behaviors || [], receptors: d.receptors || [], organelles: d.organelles,
@@ -521,7 +521,7 @@ export const OTHER_CELLS = [
     organelles: ['apical complex (rhoptries, micronemes)', 'apicoplast', 'single mitochondrion', 'food vacuole (in RBC stage)'],
     func: 'Invades red cells, digests hemoglobin and detoxifies heme into hemozoin crystals; multiplies to 16–32 merozoites every 48 h.',
     fact: 'Artemisinin, from sweet wormwood, earned Tu Youyou the 2015 Nobel Prize.',
-    phys: { vmFixed: -90, in0: 290, temp: { opt: 37, max: 41 }, growth: null, infect: { host: ['rbc'], receptor: 'RBC', dur: 48 * 3600, burst: 20, lytic: true, kind: 3, dmg: 0 } },
+    phys: { vmFixed: -90, in0: 290, temp: { opt: 37, max: 41 }, growth: null, halfLife: 600, infect: { host: ['rbc'], receptor: 'RBC', dur: 48 * 3600, burst: 20, lytic: true, kind: 3, dmg: 0 } },
     targets: ['heme-polymerization', 'PfATP6', 'DHFR-Pf', 'cytb-Pf'], behaviors: ['parasite'],
   }),
 ];

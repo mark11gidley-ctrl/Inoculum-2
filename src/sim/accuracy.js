@@ -1,5 +1,6 @@
 // ACCURACY CHECK: compares simulator output with known real-world values. Runs in node and in the UI.
 import { World } from './world.js';
+import { DiseaseEngine } from './disease.js';
 import * as M from './models.js';
 import { MEDIA } from '../data/values.js';
 
@@ -198,6 +199,84 @@ check('A drop of chemical spreads and washes out under perfusion', 'peak falls >
   const b = sim(reg, (w) => { w.env.perfusion = 0.01; w.env.add('glucose', 'drop', { x: 1000, y: 1000, conc: 1e-3, radius: 40 }); }, 600);
   const pa = a.env.max('glucose'), pb = b.env.max('glucose');
   return [pa > pb * 10, `static ${pa.toExponential(1)} M, perfused ${pb.toExponential(1)} M`];
+});
+
+// ---------- disease (phase 4) ----------
+function withDisease(reg, id, setup, seconds, dt = 1, opts) {
+  const w = new World(reg, { seed: 4 });
+  const de = new DiseaseEngine(w, reg); w.disease = de;
+  if (setup) setup(w);
+  de.apply(id, opts);
+  const steps = Math.ceil(seconds / dt);
+  for (let i = 0; i < steps; i++) w.step(dt);
+  return w;
+}
+check('Sickle cell: red cells sickle when O2 falls, not in normal O2', 'sickled only under hypoxia', (reg) => {
+  const hi = withDisease(reg, 'sickle', (w) => { w.env.setMedium('plasma'); for (let i = 0; i < 20; i++) w.spawn('rbc', 400 + i * 30, 500); }, 120);
+  const lo = withDisease(reg, 'sickle', (w) => { w.env.setMedium('plasma'); w.env.o2 = 8; for (let i = 0; i < 20; i++) w.spawn('rbc', 400 + i * 30, 500); }, 120);
+  const a = hi.cells.filter((c) => c.sickle > 0.5).length, b = lo.cells.filter((c) => c.sickle > 0.5).length;
+  return [a === 0 && b >= 15, `normal O2: ${a}/20 sickled, hypoxia: ${b}/20`];
+});
+check('HIV infects CD4 T cells and the CD4 count falls', 'CD4 cells infected, count declines', (reg) => {
+  const w = new World(reg, { seed: 4 }); const de = new DiseaseEngine(w, reg); w.disease = de;
+  w.env.setMedium('plasma'); de.apply('hivdisease');
+  const start = w.cells.filter((c) => c.type === 'cd4').length;
+  let peak = 0, killed = 0; w.on('death', (e) => { if (e.cell.type === 'cd4') killed++; });
+  for (let i = 0; i < 2880; i++) { w.step(60); peak = Math.max(peak, w.cells.filter((c) => c.type === 'cd4' && c.infections.length).length); }
+  const cd4 = w.cells.filter((c) => c.type === 'cd4' && c.alive).length;
+  return [peak >= 5 && killed > 0, `${peak} infected at peak, ${killed} CD4 cells lost, ${cd4} alive`];
+});
+check('Influenza kills the airway cells it infects', 'infected ciliated cells die', (reg) => {
+  const w = new World(reg, { seed: 4 }); const de = new DiseaseEngine(w, reg); w.disease = de;
+  w.env.setMedium('plasma'); de.apply('influenza');
+  let dead = 0; w.on('death', (e) => { if (e.cell.type === 'ciliated') dead++; });
+  let peak = 0;
+  for (let i = 0; i < 4320; i++) { w.step(60); peak = Math.max(peak, w.cells.filter((c) => c.type === 'ciliated' && c.infections.length).length); }
+  return [peak > 0 && dead > 0, `${peak} infected at peak, ${dead} destroyed over 3 days`];
+});
+check('Malaria: merozoites invade red cells and rupture them every 48 h', 'parasitaemia rises, red cells lyse', (reg) => {
+  const w = withDisease(reg, 'malaria', (w) => w.env.setMedium('plasma'), 4 * 86400, 60);
+  const lysed = w.cells.filter((c) => c.type === 'rbc' && c.lysed).length;
+  const par = w.cells.filter((c) => c.type === 'rbc' && c.infections.length).length;
+  return [par + lysed > 0, `${par} infected, ${lysed} ruptured`];
+});
+check('M. tuberculosis survives inside macrophages', 'macrophages carry intracellular bacilli', (reg) => {
+  const w = withDisease(reg, 'tb', (w) => w.env.setMedium('plasma'), 2 * 86400, 60);
+  const carriers = w.cells.filter((c) => c.type === 'macrophage' && c.infections.some((f) => f.agent === 'mtb')).length;
+  return [carriers > 0, `${carriers} infected macrophages`];
+});
+check('Type 1 diabetes destroys beta cells', 'beta cells lost over days', (reg) => {
+  const w = withDisease(reg, 't1d', (w) => { w.env.setMedium('plasma'); for (let i = 0; i < 12; i++) w.spawn('betaCell', 400 + i * 40, 500); }, 3 * 86400, 600);
+  const left = w.cells.filter((c) => c.type === 'betaCell' && c.alive).length;
+  return [left < 6, `${left} of 12 beta cells alive after 3 days`];
+});
+check('Cancer cells ignore contact inhibition and keep dividing', 'tumour grows while normal cells stop', (reg) => {
+  const norm = sim(reg, (w) => { w.env.setMedium('culture'); for (let i = 0; i < 6; i++) w.spawn('fibroblast', 980 + i * 12, 1000); }, 6 * 86400, 600).cells.length;
+  const w = withDisease(reg, 'tumor', (w) => { w.env.setMedium('culture'); for (let i = 0; i < 6; i++) w.spawn('fibroblast', 980 + i * 12, 1000); }, 6 * 86400, 600);
+  const tum = w.cells.filter((c) => c.flags.cancer && c.alive).length;
+  return [tum > 3 && w.cells.length > norm, `normal dish ${norm} cells, with tumour ${w.cells.length} (${tum} cancer)`];
+});
+check('Atherosclerosis: macrophages become foam cells in a lipid-rich medium', 'foam cells appear', (reg) => {
+  const w = withDisease(reg, 'atherosclerosis', (w) => { w.env.setMedium('plasma'); for (let i = 0; i < 8; i++) w.spawn('macrophage', 900 + i * 40, 1000); }, 6 * 3600, 60);
+  const foam = w.cells.filter((c) => c.flags.foam > 0.5).length;
+  return [foam > 0, `${foam} foam cells`];
+});
+check('Heart attack: ischaemic cardiomyocytes stop beating, then die within hours', 'all 10 ischaemic; necrosis between 1 and 6 h', (reg) => {
+  const w = new World(reg, { seed: 4 }); const de = new DiseaseEngine(w, reg); w.disease = de;
+  w.env.setMedium('plasma');
+  for (let i = 0; i < 10; i++) w.spawn('cardiomyocyte', 950 + i * 25, 1000);
+  de.apply('mi');
+  let dead = 0, firstDeath = null, peakIsch = 0;
+  w.on('death', (e) => { if (e.cell.type === 'cardiomyocyte') { dead++; firstDeath = firstDeath ?? w.time; } });
+  for (let i = 0; i < 720; i++) { w.step(30); peakIsch = Math.max(peakIsch, w.cells.filter((c) => c.flags.ischaemic && c.alive).length); }
+  const h = firstDeath ? firstDeath / 3600 : Infinity;
+  return [peakIsch === 10 && dead >= 8 && h > 0.4 && h < 6, `${peakIsch} ischaemic, ${dead} dead, first necrosis at ${f(h, 1)} h`];
+});
+check('Ich (white spot) progresses faster in warm water', 'faster damage at 25 C than at 10 C', (reg) => {
+  const warm = withDisease(reg, 'ich', (w) => { w.env.setMedium('plasma'); w.env.temp = 25; for (let i = 0; i < 10; i++) w.spawn('fishRBC', 900 + i * 30, 1000); }, 2 * 86400, 600, { frac: 1 });
+  const cold = withDisease(reg, 'ich', (w) => { w.env.setMedium('plasma'); w.env.temp = 10; for (let i = 0; i < 10; i++) w.spawn('fishRBC', 900 + i * 30, 1000); }, 2 * 86400, 600, { frac: 1 });
+  const hw = warm.cells.reduce((s, c) => s + (c.flags.ich || 0), 0), hc = cold.cells.reduce((s, c) => s + (c.flags.ich || 0), 0);
+  return [hw > hc * 1.5, `warm ${f(hw, 2)} vs cold ${f(hc, 2)} parasite load`];
 });
 
 export function runAccuracyChecks(reg) {

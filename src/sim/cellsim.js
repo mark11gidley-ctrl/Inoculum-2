@@ -80,7 +80,7 @@ export function updateCell(c, type, world, dt) {
   // ---------- ATP ----------
   if (kd !== 'virus') {
     const gly = michaelisMenten(L.glucose + (P.altFuel ?? 0.5), 1, 1.0) * (1 - fx.glycoBlock);
-    const o2f = L.o2 / (L.o2 + 1.0);
+    const o2f = (L.o2 * L.o2 * L.o2) / (L.o2 ** 3 + 1000); // tissue O2 tension, half-maximal ≈10 mmHg
     let supply;
     if (P.mito) {
       const ox = fx.ox * o2f * (1 - fx.uncouple * 0.95) * Math.min(1, 0.4 + gly);
@@ -146,6 +146,8 @@ export function updateCell(c, type, world, dt) {
     add(L.pH > pHhi ? 4e-4 * (L.pH - pHhi) ** 2 * 10 : 0, `Alkali: pH ${L.pH.toFixed(2)}`);
     add(c.vol < 0.62 && !P.osmo.wall ? (0.62 - c.vol) * 4e-3 : 0, 'Severe shrinkage in hypertonic medium');
     if (P.osmo.wall && c.vol < 0.55) add((0.55 - c.vol) * 2e-3, 'Severe plasmolysis');
+    add(c.hookDmg || 0, c.hookWhy || 'Disease process');
+    c.hookDmg = 0;
     add(fx.lyse, 'Membrane disrupted (detergent / solvent / oxidant / pore-former)');
     add(fx.kill, 'Killed by drug/toxin acting on its target');
     add(fx.transcription * 1.2e-5, 'Transcription blocked (RNA polymerase II inhibited)');
@@ -283,7 +285,7 @@ function behave(c, type, world, L, fx, dt, Tf) {
       const ot = world.typeOf(o);
       if (!ot) return false;
       if (o.engulfedBy) return false;
-      const microbe = ['bacteria', 'fungus', 'archaea'].includes(ot.kingdomName) && ot.phys.size?.value < 15 || (ot.kingdomName === 'protist' && o.flags.parasiteFree);
+      const microbe = ['bacteria', 'fungus', 'archaea'].includes(ot.kingdomName) && ot.size?.value < 15 || (ot.kingdomName === 'protist' && o.flags.parasiteFree);
       return (microbe && (o.alive || true)) || (!o.alive && o.deadT > 30 && ot.kingdomName !== 'virus') || (o.flags.opsonized && ot.kingdomName !== 'virus');
     });
     if (t) {

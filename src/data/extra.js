@@ -2,7 +2,7 @@
 export { OTHER_CELLS } from './cells_other.js';
 export { CHEMICALS } from './chemicals.js';
 export const MEDICINES = [];
-export const DISEASES = [];
+export { DISEASES } from './diseases.js';
 export const TOOLS = [];
 export const SKILLS = [];
 export const CHALLENGES = [];

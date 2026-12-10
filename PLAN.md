@@ -65,7 +65,7 @@ fluorescence, H&E, Gram, EM) with rim light, translucency, chromatin noise, anim
 - [x] Phase 1 core engine, renderer, UI shell, 44 human cell types, inspector, time 1×–10,000×
 - [x] Phase 2 fish/plant/animal/microbe cells, compare mode at true scale + differences table
 - [x] Phase 3 environment sliders, media, chemical library (60+), add tools, diffusion heatmap, chemical cards
-- [ ] Phase 4 diseases (37) with mechanism, visible changes, timeline, symptoms, labs
+- [x] Phase 4 diseases (37) with mechanism, visible changes, timeline, symptoms, labs
 - [ ] Phase 5 medicines (40+), PK/PD, side effects, resistance, vaccines, gene therapy, Doctor mode
 - [ ] Phase 6 lab tools (18)
 - [ ] Phase 7 molecular biology & genetics (helix, replication, transcription, splicing, translation,

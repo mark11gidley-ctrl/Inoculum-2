@@ -34,9 +34,9 @@ export class InfectionEngine {
     const ab = w.immune.memory[type.id] ? w.immune.antibody : 0;
     if (ab > 0 && rng() < dt * ab * 2e-3) return kill(c, 'apoptosis', w, 'Neutralised by antibodies');
     if (!inf) return;
-    let best = null, bd = 60 * 60;
-    w.query(c.x, c.y, 60, (o) => {
-      if (!o.alive || o === c || !inf.host.includes(o.type) || o.infections.length || o.fixed || (o.flags.noReceptor && o.flags.noReceptor.includes(inf.receptor))) return;
+    let best = null, bd = 220 * 220;
+    w.query(c.x, c.y, 220, (o) => {
+      if (!o.alive || o === c || !inf.host.includes(o.type) || o.infections.length || (o.flags.noReceptor && o.flags.noReceptor.includes(inf.receptor))) return;
       const d2 = (o.x - c.x) ** 2 + (o.y - c.y) ** 2;
       if (d2 < bd) { bd = d2; best = o; }
     });
