@@ -3,6 +3,7 @@ import { World } from './world.js';
 import { DiseaseEngine } from './disease.js';
 import * as M from './models.js';
 import { MEDIA } from '../data/values.js';
+import { CODONS, GENES } from '../data/genetics.js';
 
 const within = (x, a, b) => x >= a && x <= b;
 function sim(reg, setup, seconds, dt = 1) {
@@ -392,6 +393,46 @@ check('ELISA: the 4PL fit recovers the input concentration', 'within 5%', () => 
 check('OD600 1.0 ≈ 8 × 10⁸ E. coli per mL', 'standard conversion', () => {
   const perMl = 1.0 * 8e8;
   return [perMl === 8e8, perMl.toExponential(1) + ' cells/mL'];
+});
+
+// ---------- molecular biology (phase 7) ----------
+const tr = (d) => { let p = ''; for (let i = 0; i + 2 < d.length; i += 3) { const a = CODONS[d.slice(i, i + 3)]; if (!a) break; p += a; if (a === '*') break; } return p; };
+check('Genetic code: 64 codons, 3 stops, AUG starts', 'standard table 1', () => {
+  const n = Object.keys(CODONS).length, stops = Object.values(CODONS).filter((a) => a === '*').length;
+  return [n === 64 && stops === 3 && CODONS.ATG === 'M', n + ' codons, ' + stops + ' stop codons, ATG = ' + CODONS.ATG];
+});
+check('HBB translates to the published β-globin sequence', 'MVHLTPEEKSAVTALWGKVNVDEVGGEALGR', () => {
+  const g = GENES.find((x) => x.id === 'hbb');
+  return [tr(g.dna) === g.protein, tr(g.dna)];
+});
+check('Sickle mutation GAG→GTG gives Glu6Val', 'residue 6 (after Met) becomes valine', () => {
+  const g = GENES.find((x) => x.id === 'hbb');
+  const mut = g.dna.slice(0, 19) + 'T' + g.dna.slice(20);
+  const wt = tr(g.dna), mt = tr(mut);
+  const codon = mut.slice(18, 21);
+  return [wt[6] === 'E' && mt[6] === 'V' && codon === 'GTG', `codon 7 ${g.dna.slice(18, 21)}→${codon}, residue ${wt[6]}→${mt[6]} (β6 Glu→Val)`];
+});
+check('A single-base insertion shifts the frame', 'protein diverges downstream', () => {
+  const g = GENES.find((x) => x.id === 'hbb');
+  const mut = g.dna.slice(0, 10) + 'A' + g.dna.slice(10);
+  const wt = tr(g.dna), mt = tr(mut);
+  let i = 0; while (i < wt.length && wt[i] === mt[i]) i++;
+  return [i <= 4 && mt !== wt, 'identical up to residue ' + i + ', then divergent'];
+});
+check('CFTR F508del removes one residue without a frameshift', 'protein one shorter, rest unchanged', () => {
+  const g = GENES.find((x) => x.id === 'cftr');
+  const mut = g.dna.slice(0, 6) + g.dna.slice(9);
+  const wt = tr(g.dna), mt = tr(mut);
+  return [mt.length === wt.length - 1 && mt.slice(3) === wt.slice(4), `${wt.length} → ${mt.length} residues`];
+});
+check('Third-base changes are often silent', 'GGT→GGC still glycine', () => {
+  const same = CODONS.GGT === CODONS.GGC && CODONS.GGA === CODONS.GGG;
+  return [same && CODONS.GGT === 'G', 'GGT/GGC/GGA/GGG all = ' + CODONS.GGT];
+});
+check('Carrier × carrier gives a 1 in 4 recessive risk', '25% affected, 50% carriers', () => {
+  const g = ['A', 'S'], counts = {};
+  for (const a of g) for (const b of g) { const k = [a, b].sort().join(''); counts[k] = (counts[k] || 0) + 1; }
+  return [counts.SS === 1 && counts.AS === 2 && counts.AA === 1, `AA ${counts.AA}/4, AS ${counts.AS}/4, SS ${counts.SS}/4`];
 });
 
 export function runAccuracyChecks(reg) {
