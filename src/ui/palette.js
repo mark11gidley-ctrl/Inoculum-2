@@ -59,6 +59,7 @@ function render() {
     if (it.tip) attachTip(el, it.tip);
     const act = () => { if (it.locked) { app.emit('lockedInfo', it); return; } it.activate && it.activate(); render(); };
     el.addEventListener('click', act);
+    if (it.info) el.addEventListener('dblclick', (e) => { e.preventDefault(); it.info(); });
     el.addEventListener('keydown', (e) => { if (e.key === 'Enter') act(); });
     if (it.drag) el.addEventListener('dragstart', (e) => { e.dataTransfer.setData('text/plain', JSON.stringify(it.drag)); e.dataTransfer.effectAllowed = 'copy'; });
     list.append(el);

@@ -348,7 +348,7 @@ function behave(c, type, world, L, fx, dt, Tf) {
   }
   // guard cells: light opens (H⁺-ATPase → K⁺ uptake), ABA and high CO₂ close
   if (B.includes('stomata')) {
-    const target = clamp(Math.min(1, L.light / 300) * (1 - (fx.agonist.ABA || 0)) * (world.env.pco2 > 8 ? 0.4 : 1) * (c.vol > 0.9 ? 1 : 0.2), 0, 1);
+    const target = clamp(Math.min(1, L.light / 300) * (1 - (fx.agonist.ABA || 0)) * (world.env.pco2 > 2.2 * world.env.m.pco2 ? 0.4 : 1) * (c.vol > 0.9 ? 1 : 0.2), 0, 1);
     c.phase2 += (target - c.phase2) * Math.min(1, dt / 900);
   }
   // β cells: insulin release when depolarised (glucose-stimulated); α cells: glucagon when glucose low

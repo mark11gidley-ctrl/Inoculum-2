@@ -1,7 +1,8 @@
 // Installs feature modules (workbenches, palettes, systems). Each module receives the app.
 import { installCompare } from './ui/compare.js';
+import { installChemistry } from './ui/chemistry.js';
 
-const MODULES = [installCompare];
+const MODULES = [installCompare, installChemistry];
 export function installModules(app, api) {
   app.tools = app.tools || [];
   for (const m of MODULES) m(app, api);

@@ -171,7 +171,7 @@ function drawOverlay() {
   og.fillText(lbl, W - px / 2 - 20, H - 32);
   og.textAlign = 'left';
   // tool preview
-  if (app.mouse && app.overlayHooks) for (const fn of app.overlayHooks) fn(og, (x, y) => ({ x: (x - cam.x) * cam.zoom + W / 2, y: (y - cam.y) * cam.zoom + H / 2 }), cam, fg);
+  if (app.overlayHooks) for (const fn of app.overlayHooks) fn(og, (x, y) => ({ x: (x - cam.x) * cam.zoom + W / 2, y: (y - cam.y) * cam.zoom + H / 2 }), cam, fg);
   // selected label
   const c = app.selected();
   if (c) {

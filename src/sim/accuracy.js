@@ -156,6 +156,50 @@ check('Bacteriophage T4 lyses E. coli in ≈25 min', 'host lysed, new phages rel
   return [!!e && ph >= 2, `lysed=${!!e}, phages=${ph}`];
 });
 
+// ---------- chemistry (phase 3) ----------
+check('Cyanide stops ATP in a neuron but not in a red cell', 'neuron ATP collapses; RBC unaffected', (reg) => {
+  const w = sim(reg, (w) => { w.env.setMedium('plasma'); w.spawn('motorNeuron', 500, 500); w.spawn('rbc', 520, 500); w.env.add('cyanide', 'flood', { conc: 1e-3 }); }, 900);
+  const nrn = w.cells.find((c) => c.type === 'motorNeuron'), rbc = w.cells.find((c) => c.type === 'rbc');
+  return [nrn.atp < 0.4 && rbc.atp > 0.7, `neuron ATP ${f(nrn.atp, 2)}, RBC ATP ${f(rbc.atp, 2)}`];
+});
+check('DNP uncouples: ATP falls while O2 is still present', 'ATP < 40% of normal', (reg) => {
+  const w = sim(reg, (w) => { w.env.setMedium('plasma'); w.spawn('hepatocyte', 500, 500); w.env.add('dnp', 'flood', { conc: 1e-3 }); }, 900);
+  return [w.cells[0].atp < 0.4, 'ATP ' + f(w.cells[0].atp, 2)];
+});
+check('Ouabain blocks the Na+/K+ pump: the cell swells', 'V/V0 rises above 1.1', (reg) => {
+  const a = sim(reg, (w) => { w.env.setMedium('plasma'); w.spawn('hepatocyte', 500, 500); }, 1800).cells[0].vol;
+  const b = sim(reg, (w) => { w.env.setMedium('plasma'); w.spawn('hepatocyte', 500, 500); w.env.add('ouabain', 'flood', { conc: 1e-5 }); }, 1800).cells[0].vol;
+  return [b > 1.1 && b > a + 0.05, `control ${f(a, 2)}, ouabain ${f(b, 2)}`];
+});
+check('Trypan blue stains dead cells only (dye exclusion)', 'live unstained, lysed stained', (reg) => {
+  const w = sim(reg, (w) => { w.env.setMedium('plasma'); w.spawn('rbc', 500, 500); w.spawn('rbc', 540, 500); w.env.add('trypanblue', 'flood', { conc: 1e-4 }); }, 60);
+  const live = w.cells[0]; live.health = 1;
+  const dead = w.cells[1]; dead.membraneLeaky = true;
+  for (let i = 0; i < 30; i++) w.step(1);
+  return [!live.stains.trypanblue && !!dead.stains.trypanblue, `live stained: ${!!live.stains.trypanblue}, dead stained: ${!!dead.stains.trypanblue}`];
+});
+check('Formaldehyde fixes cells (they stop but keep their shape)', 'cell fixed, volume preserved', (reg) => {
+  const w = sim(reg, (w) => { w.env.setMedium('plasma'); w.spawn('fibroblast', 500, 500); w.env.add('formaldehyde', 'flood', { conc: 1.3 }); }, 120);
+  const c = w.cells[0];
+  return [c.deathMode === 'fixed' && c.vol > 0.85 && c.vol < 1.15, `mode ${c.deathMode}, V/V0 ${f(c.vol, 2)}`];
+});
+check('70% ethanol disinfects: E. coli killed in minutes', 'all bacteria dead within 5 min', (reg) => {
+  const w = sim(reg, (w) => { w.env.setMedium('culture'); for (let i = 0; i < 10; i++) w.spawn('ecoli', 400 + i * 20, 500); w.env.add('ethanol70', 'flood', { conc: 12 }); }, 300);
+  const alive = w.cells.filter((c) => c.type === 'ecoli' && c.alive).length;
+  return [alive === 0, alive + ' of 10 still alive'];
+});
+check('ABA closes stomata, light opens them', 'aperture falls below 20% with ABA', (reg) => {
+  const open = sim(reg, (w) => { w.env.setMedium('culture'); w.env.light = 600; w.spawn('guardCell', 500, 500); }, 3600).cells[0].phase2;
+  const shut = sim(reg, (w) => { w.env.setMedium('culture'); w.env.light = 600; w.spawn('guardCell', 500, 500); w.env.add('aba', 'flood', { conc: 1e-5 }); }, 3600).cells[0].phase2;
+  return [open > 0.7 && shut < 0.2, `light ${f(open * 100, 0)}% open, +ABA ${f(shut * 100, 0)}%`];
+});
+check('A drop of chemical spreads and washes out under perfusion', 'peak falls >10x with perfusion on', (reg) => {
+  const a = sim(reg, (w) => { w.env.add('glucose', 'drop', { x: 1000, y: 1000, conc: 1e-3, radius: 40 }); }, 600);
+  const b = sim(reg, (w) => { w.env.perfusion = 0.01; w.env.add('glucose', 'drop', { x: 1000, y: 1000, conc: 1e-3, radius: 40 }); }, 600);
+  const pa = a.env.max('glucose'), pb = b.env.max('glucose');
+  return [pa > pb * 10, `static ${pa.toExponential(1)} M, perfused ${pb.toExponential(1)} M`];
+});
+
 export function runAccuracyChecks(reg) {
   return CHECKS.map((c) => {
     try { const [pass, got] = c.fn(reg); return { name: c.name, expected: c.expected, got, pass: !!pass }; }
