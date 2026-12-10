@@ -5,6 +5,7 @@ export { MORE_CELLS2 } from './cells_more2.js';
 export { VERTEBRATE_CELLS } from './cells_vertebrates.js';
 export { MORE_CELLS3 } from './cells_more3.js';
 export { MORE_CELLS4 } from './cells_more4.js';
+export { MORE_CELLS5 } from './cells_more5.js';
 import { CHEMICALS as CHEM1 } from './chemicals.js';
 import { CHEMICALS2 } from './chemicals2.js';
 import { CHEMICALS3 } from './chemicals3.js';

@@ -44,7 +44,7 @@ It prints every check with the simulated value and exits non-zero if any fails.
 
 | | Count | Notes |
 |---|---|---|
-| Cell types | 411 | 165 human (incl. immortal cell lines), 23 other mammals, 10 birds, 10 reptiles, 7 amphibians, 21 fish, 45 plant & algae, 26 invertebrates, 82 microbes — bacteria, archaea, fungi, protists, slime moulds, 22 viruses |
+| Cell types | 469 | 191 human (incl. immortal cell lines and the whole germ line, gonad and early embryo), 41 other mammals, 11 birds, 10 reptiles, 8 amphibians, 22 fish, 50 plant & algae, 29 invertebrates, 107 microbes — bacteria, archaea, fungi, protists, slime moulds, 22 viruses. 50 are reproductive cells: gametes, germ-line stages, gonadal and tract cells, early embryo and placenta, and plant/animal/fungal reproduction |
 | Sandbox tools | 17 | grab, pin, microneedle, cut, tension tweezers, build-junction, dye injector, heating/cryo probe, electrode, micro-pump, feeder, oxygen line, wall, wound, eraser |
 | Cell–cell junctions | 11 | adherens, desmosome, tight, gap, plasmodesmata, chemical synapse, immune synapse, platelet bridge, rouleaux, shared wall (chains), conjugation pilus |
 | Chemicals | 124 | ions, buffers, nutrients, hormones, neurotransmitters, plant hormones, inhibitors, lab reagents, stains, junction & signalling reagents, morphogen |
