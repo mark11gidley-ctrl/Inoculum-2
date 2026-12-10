@@ -298,8 +298,8 @@ function behave(c, type, world, L, fx, dt, Tf) {
           world.engulf(c, t);
           if (type.id === 'neutrophil' && c.eaten > 15) kill(c, 'apoptosis', world, 'Neutrophil died after ingesting many bacteria (becomes pus)');
         }
-      } else moveToward(c, t.x, t.y, speed, dt);
-    } else if (speed > 0) randomWalk(c, rng, speed * 0.4, 60, dt);
+      } else { c.chasing = true; moveToward(c, t.x, t.y, speed, dt); }
+    } else { c.chasing = false; if (speed > 0) randomWalk(c, rng, speed * 0.4, 60, dt); }
   } else if (B.includes('kill-infected') && canMove) {
     const ready = type.id === 'nk' || c.flags.activated || world.immune?.cd8Active;
     const t = ready ? nearestTarget(c, world, 200, (o) => o.alive && o !== c && ((o.infections && o.infections.some((f) => f.progress > 0.15)) || (o.flags.cancer && (type.id === 'nk' ? !o.flags.mhcNormal : true) && !o.flags.immuneEvasion))) : null;

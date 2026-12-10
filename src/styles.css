@@ -166,3 +166,6 @@ canvas.struct { width: 100%; max-width: 340px; background: transparent; }
 .seq.prot { color: #d6bcfa; letter-spacing: 2px; } .seq.prom { color: #fbb6ce; } .seq.new { color: #4fd1c5; }
 input.txt { width: 100%; background: rgba(255,255,255,0.05); border: 1px solid var(--line); border-radius: 8px; color: var(--fg); padding: 5px 8px; font-family: Consolas, monospace; }
 .btn.on { outline: 1px solid var(--accent); }
+.enclist { max-height: 60vh; overflow: auto; margin-top: 8px; }
+.encitem { padding: 5px 8px; border-radius: 8px; cursor: pointer; font-size: 13px; }
+.encitem:hover { background: rgba(255,255,255,0.07); }

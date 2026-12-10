@@ -97,6 +97,7 @@ function fmtElapsed(t) {
 }
 
 export function showLabs(app) {
+  app.visited?.add('labs');
   const rows = app.disease.labs();
   const body = h('div', {});
   if (!rows.length) body.append(h('p', {}, 'All results within normal limits — no disease process is active in this dish.'));

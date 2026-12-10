@@ -311,8 +311,8 @@ app.showAccuracy = showAccuracy;
 let deathLogN = 0;
 world.on('death', ({ cell, mode, why }) => { if (deathLogN++ < 300 || cell.id === app.selectedId) log(`${reg.cell(cell.type).name} #${cell.id} died (${mode}): ${why}`, 'bad'); app.emit('death', { cell, mode, why }); });
 world.on('mutation', ({ cell, cls }) => { log(`Mutation! ${reg.cell(cell.type).name} #${cell.id} became resistant (${cls})`, 'bad'); app.emit('mutation', { cell, cls }); });
-world.onSpike = () => crackle();
-world.onBeat = () => heartbeat();
+world.onSpike = () => { world.spikes++; crackle(); };
+world.onBeat = () => { world.beats++; heartbeat(); };
 
 // ---------------- default scene ----------------
 function defaultScene() {

@@ -23,7 +23,7 @@ export function installGenetics(app) {
     { id: 'crispr', name: 'CRISPR editor', sub: 'Guide RNA, PAM, cut and repair', glyph: '🪡', open: crisprBench },
     { id: 'gfp', name: 'GFP reporter', sub: 'Switch a gene on and watch it glow', glyph: '💚', open: gfpBench },
   ];
-  for (const t of T) app.tools.push({ ...t, cat: 'Molecular biology', color: '#f6ad55', activate: () => t.open(app), info: () => t.open(app) });
+  for (const t of T) app.tools.push({ ...t, cat: 'Molecular biology', color: '#f6ad55', activate: () => { app.visited?.add(t.id); t.open(app); }, info: () => { app.visited?.add(t.id); t.open(app); } });
   app.openGenetics = (id) => T.find((t) => t.id === id)?.open(app);
 }
 
@@ -134,6 +134,9 @@ function mutateBench(app) {
     else if (st.kind === 'insertion') st.seq = d.slice(0, p) + st.ins.repeat(3) + d.slice(p);
     else if (st.kind === 'deletion') st.seq = d.slice(0, p) + d.slice(p + 3);
     else st.seq = d.slice(0, p) + st.ins + d.slice(p);
+    app.flags = app.flags || {};
+    if (st.kind === "frameshift") app.flags.frameshift = true;
+    if (st.gene.id === 'hbb' && st.seq.slice(18, 21) === 'GTG') { app.flags.sickleMade = true; app.progress?.award('sickle'); }
     log(`Mutation tool: ${st.kind} at base ${p + 1} of ${st.gene.name}`, 'act');
     render();
   }
@@ -252,6 +255,7 @@ function crisprBench(app) {
       h('div', { class: 'kv' }, h('span', {}, 'PAM (must be NGG)'), h('b', {}, pam || 'none')),
       h('div', { class: 'kv' }, h('span', {}, 'Cut site'), h('b', {}, validPam ? `between bases ${cut} and ${cut + 1} (3 bp upstream of the PAM)` : 'no cut — Cas9 needs an adjacent NGG')));
     if (validPam) {
+      app.flags = app.flags || {}; app.flags.crisprCut = true; app.progress?.award('crispr');
       const edited = st.repair === 'nhej'
         ? dna.slice(0, cut) + dna.slice(cut + 1) // 1 bp deletion, the commonest NHEJ outcome
         : dna.slice(0, cut) + (st.template || 'GCT') + dna.slice(cut);

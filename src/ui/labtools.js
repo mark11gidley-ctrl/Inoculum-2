@@ -25,8 +25,8 @@ export function installLabTools(app, api) {
     app.tools.push({
       id: t.id, name: t.name, sub: t.sub, cat: t.cat, glyph: t.glyph, color: '#4fd1c5',
       tip: () => `<b>${esc(t.name)}</b><div>${esc(t.desc)}</div>`,
-      activate: () => openBench(app, t, BENCH[t.id]),
-      info: () => openBench(app, t, BENCH[t.id]),
+      activate: () => { app.visited?.add(t.id); openBench(app, t, BENCH[t.id]); },
+      info: () => { app.visited?.add(t.id); openBench(app, t, BENCH[t.id]); },
     });
   }
   app.openBench = (id) => { const t = reg.tools.find((x) => x.id === id); if (t) openBench(app, t, BENCH[id]); };
@@ -567,6 +567,7 @@ function autoclaveBench(app, el) {
       const p = spore ? survive : Math.min(survive * 1e6, 1e-3);
       if (Math.random() > p) { w.remove(c); killed++; } else left++;
     }
+    app.lastAutoclaveSurvivors = left;
     log(`Autoclaved at ${st.T} °C for ${st.min} min (${logs.toFixed(1)} log reductions): ${killed} organisms killed, ${left} survived`, left ? 'bad' : 'good');
     toast(`${killed} killed, ${left} survived`);
   }

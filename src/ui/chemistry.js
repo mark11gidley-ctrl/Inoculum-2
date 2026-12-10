@@ -71,6 +71,7 @@ export function installChemistry(app, api) {
     const t = app.tool, ch = reg.chem(t.id);
     const mode = app.chemMode, md = MODES.find((m) => m.id === mode);
     env.add(t.id, mode, { x, y, conc: app.chemConc, radius: md.radius || 60 });
+    app.lastAddMode = mode; app.chemsAddedCount = (app.chemsAddedCount || 0) + 1;
     app.heatChem = t.id; app.heatOn = true;
     world.burst(x, y, ch.stainInfo ? ch.stainInfo.color : [0.5, 0.7, 1], mode === 'flood' ? 60 : 25, mode === 'flood' ? 400 : 40, 3);
     log(`${md.name}: ${ch.name} at ${fmtConc(app.chemConc)}${mode === 'flood' ? ' (whole dish)' : mode === 'gradient' ? ' (gradient)' : ''}`, 'act');

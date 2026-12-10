@@ -72,7 +72,7 @@ function openCase(app, caseId) {
     state.diagnosis = id;
     const right2 = id === cs.diagnosis;
     const d = app.reg.disease(id);
-    if (right2) { state.score += 50; toast('Correct diagnosis', 'good'); app.addXP && app.addXP('pathology', 40, 'Correct diagnosis: ' + d.name); }
+    if (right2) { state.score += 50; toast('Correct diagnosis', 'good'); app.flags = app.flags || {}; app.flags.correctDiagnosis = true; app.progress?.award('diagnose'); app.addXP && app.addXP('pathology', 40, 'Correct diagnosis: ' + d.name); }
     else toast('That does not fit the findings — the case continues with your choice', 'bad');
     log(`Doctor mode (${cs.title}): diagnosed ${d.name} — ${right2 ? 'correct' : 'incorrect (actual: ' + app.reg.disease(cs.diagnosis).name + ')'}`, right2 ? 'good' : 'bad');
     // show the condition in the dish
@@ -87,7 +87,7 @@ function openCase(app, caseId) {
     const med = app.reg.med(o.med);
     if (med) app.pharmacy.give(med, { mg: o.mg, every: o.every, n: Math.min(o.n, 12) });
     if (o.needs) for (const extra of o.needs) { const m2 = app.reg.med(extra); if (m2) app.pharmacy.give(m2, { mg: 300, every: 24, n: 10 }); }
-    if (o.correct) { state.score += 50; app.addXP && app.addXP('pharmacology', 60, 'Correct treatment: ' + (med ? med.name : o.med)); }
+    if (o.correct) { state.score += 50; app.flags = app.flags || {}; app.flags.correctTreatment = true; app.progress?.award('cure'); app.addXP && app.addXP('pharm', 60, 'Correct treatment: ' + (med ? med.name : o.med)); }
     log(`Doctor mode: prescribed ${med ? med.name : o.med} ${o.mg} mg — ${o.outcome}`, o.correct ? 'good' : 'bad');
     addTable(`Doctor mode — ${cs.title}`, ['Step', 'Choice', 'Result'], [
       ['Diagnosis', app.reg.disease(state.diagnosis).name, state.diagnosis === cs.diagnosis ? 'correct' : 'incorrect'],

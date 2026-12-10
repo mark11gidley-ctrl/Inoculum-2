@@ -20,6 +20,7 @@ function build(app, t) {
   const place = (type, x, y, opts = {}) => w.spawn(type, x, y, opts);
   t.build(place, w);
   app.zoomTo(w.size / 2, w.size / 2, 0.55);
+  app.progress?.award('tissue');
   log(`Built tissue: ${t.name} — ${w.cells.length} cells`, 'act');
   toast(`${t.name}: ${w.cells.length} cells`);
 }

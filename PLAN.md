@@ -71,5 +71,5 @@ fluorescence, H&E, Gram, EM) with rim light, translucency, chromatin noise, anim
 - [x] Phase 7 molecular biology & genetics (helix, replication, transcription, splicing, translation,
       folding, codon table, mutation tool, karyotype, Punnett, CRISPR, GFP reporter, lac operon)
 - [x] Phase 8 tissue builder (11), cell builder, systems (6), evolution sandbox
-- [ ] Phase 9 skill trees (11), XP/unlocks, 50+ challenges, achievements, quizzes, encyclopedia, tutorial, notebook
+- [x] Phase 9 skill trees (11), XP/unlocks, 50+ challenges, achievements, quizzes, encyclopedia, tutorial, notebook
 - [x] Phase 10 live graphs, CSV/PNG export, save/load JSON, 14 scenarios, accessibility, accuracy run, README, dist bundle

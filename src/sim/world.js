@@ -34,6 +34,7 @@ export class World {
     this.injuries = [];
     this.immune = { antibody: 0, cd8Active: false, memory: {} };
     this.births = 0; this.deaths = 0;
+    this.engulfs = 0; this.ctlKills = 0; this.spikes = 0; this.beats = 0; this.lastDeathMode = null;
     this.infection = new InfectionEngine(this);
   }
   on(ev, fn) { (this.listeners[ev] ||= []).push(fn); }
@@ -52,7 +53,8 @@ export class World {
     if (i >= 0) this.cells.splice(i, 1);
     this.byId.delete(c.id);
   }
-  clear() { this.cells = []; this.byId.clear(); this.particles = []; this.injuries = []; this.flow = null; this.capHit = false; this.immune = { antibody: 0, cd8Active: false, memory: {} }; }
+  clear() { this.cells = []; this.byId.clear(); this.particles = []; this.injuries = []; this.flow = null; this.capHit = false; this.immune = { antibody: 0, cd8Active: false, memory: {} };
+    this.births = this.deaths = this.engulfs = this.ctlKills = this.spikes = this.beats = 0; this.lastDeathMode = null; this.time = 0; }
   query(x, y, r, fn) {
     this.hash.query(x, y, r, fn);
     for (const b of this.bigCells) { const dx = b.x - x, dy = b.y - y; if (dx * dx + dy * dy < (r + b.r * 2) ** 2) fn(b); }
@@ -95,6 +97,7 @@ export class World {
     return d;
   }
   engulf(phago, target) {
+    this.engulfs++;
     const tt = this.typeOf(target);
     if (tt.behaviors.includes('intracellular') && tt.id && phago.type === 'macrophage' && target.alive) {
       // e.g. M. tuberculosis survives inside macrophages
@@ -108,7 +111,9 @@ export class World {
     if (!this.reg.chem(chemId)) return;
     this.env.add(chemId, 'drop', { x: c.x, y: c.y, conc: molesM, radius });
   }
-  onDeath(c, mode, why) { this.deaths++; c.deathWhy = why; this.emit('death', { cell: c, mode, why }); }
+  onDeath(c, mode, why) { this.deaths++; this.lastDeathMode = mode; if (why && /perforin/.test(why)) this.ctlKills++; c.deathWhy = why; this.emit('death', { cell: c, mode, why }); }
+  onSpike(c) { this.spikes++; }
+  onBeat(c) { this.beats++; }
   step(dt, skipEnv = false) {
     this.time += dt;
     if (!skipEnv) this.env.step(dt);

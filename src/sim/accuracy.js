@@ -4,6 +4,8 @@ import { DiseaseEngine } from './disease.js';
 import * as M from './models.js';
 import { MEDIA } from '../data/values.js';
 import { CODONS, GENES } from '../data/genetics.js';
+import { SKILLS, ACHIEVEMENTS } from '../data/skills.js';
+import { CHALLENGES, QUIZZES } from '../data/challenges.js';
 
 const within = (x, a, b) => x >= a && x <= b;
 function sim(reg, setup, seconds, dt = 1) {
@@ -478,6 +480,26 @@ check('β cells release insulin above 7 mM glucose, not at 4 mM', 'secretion is 
   };
   const low = run(4), high = run(12);
   return [high > low * 5 && low < 1e-12, `4 mM: ${(low * 1e12).toFixed(2)} pM, 12 mM: ${(high * 1e12).toFixed(2)} pM`];
+});
+
+// ---------- content integrity (phase 9) ----------
+check('Every skill-tree unlock points at a real item', 'no dangling ids', (reg) => {
+  const bad = [];
+  const has = { cells: (i) => !!reg.cell(i), chems: (i) => !!reg.chem(i), meds: (i) => !!reg.med(i), diseases: (i) => !!reg.disease(i), tools: () => true };
+  for (const s of SKILLS) for (const n of s.nodes) for (const k in n.unlocks) for (const id of n.unlocks[k]) if (has[k] && !has[k](id)) bad.push(k + ':' + id);
+  return [bad.length === 0, bad.length ? bad.join(', ') : 'all unlocks resolve'];
+});
+check('At least 50 challenges, each with a runnable test', '50+ challenges', () => {
+  const bad = CHALLENGES.filter((c) => typeof c.test !== 'function' || !c.task || !c.name);
+  return [CHALLENGES.length >= 50 && bad.length === 0, CHALLENGES.length + ' challenges, ' + bad.length + ' malformed'];
+});
+check('Every quiz question has a valid answer and explanation', 'answer index in range, explanation present', () => {
+  const bad = QUIZZES.filter((q) => !(q.a >= 0 && q.a < q.opts.length) || !q.why || q.why.length < 40);
+  return [QUIZZES.length >= 25 && bad.length === 0, QUIZZES.length + ' questions, ' + bad.length + ' malformed'];
+});
+check('Every achievement has a name, description and XP', 'well-formed achievements', () => {
+  const bad = ACHIEVEMENTS.filter((a) => !a.name || !a.desc || !(a.xp > 0));
+  return [ACHIEVEMENTS.length >= 15 && bad.length === 0, ACHIEVEMENTS.length + ' achievements, ' + bad.length + ' malformed'];
 });
 
 export function runAccuracyChecks(reg) {
