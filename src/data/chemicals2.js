@@ -367,4 +367,27 @@ export const CHEMICALS2 = [
     hazard: 'A toxin from Amanita phalloides — a laboratory reagent handled under institutional safety rules; the mechanism is shown here, nothing else.',
     effects: [{ target: 'actin', kind: 'stain', channel: 'red', ec50: 1e-7, n: 1 }],
   }),
+  // ---------------------------------------------------------------- signalling molecules
+  // These four are made by the cells themselves during a run (see sim/interactions.js);
+  // adding them by hand lets you test what a gradient does without waiting for one.
+  c('damp', 'Damage signal (mitochondrial formyl peptides + ATP)', 'Signalling', {
+    mw: 500, D: 400, halfLife: 30, src: 'robbins',
+    use: 'What a necrotic cell spills. Hydrolysed by tissue ectonucleotidases within seconds, so it only ever forms a gradient within about 100 µm of the dying cell; an apoptotic cell releases none, which is why ordinary turnover causes no inflammation.',
+    effects: [{ target: 'FPR1', kind: 'agonist', receptor: 'FPR1', ec50: 1e-9, n: 1, emax: 1 }],
+  }),
+  c('chemokine', 'Interleukin-8 (CXCL8)', 'Signalling', {
+    mw: 8400, D: 15, halfLife: 900, src: 'janeway',
+    use: 'Binds the glycosaminoglycans of the matrix, so it stays near the cell that made it instead of washing away — that is what makes it a signpost rather than a fog. Cells follow it, but abandon it for bacterial fMLP when both are present.',
+    effects: [{ target: 'CXCR1', kind: 'agonist', receptor: 'CXCR1', ec50: 2e-9, n: 1, emax: 1 }],
+  }),
+  c('fmlp', 'Bacterial formyl peptide (fMLP)', 'Signalling', {
+    mw: 438, D: 400, halfLife: 60, src: 'janeway',
+    use: 'Bacteria begin every protein with formylmethionine and we do not, so a trace of this is read as "foreign". Neutrophils respond at picomolar concentrations, and their own receptors strip it from the medium, which keeps the gradient steep.',
+    effects: [{ target: 'FPR1', kind: 'agonist', receptor: 'FPR1', ec50: 1e-11, n: 1, emax: 1 }],
+  }),
+  c('autoinducer', 'Acyl-homoserine lactone (AHL)', 'Signalling', {
+    mw: 254, D: 300, halfLife: 1800, src: 'murray',
+    use: 'How Gram-negative bacteria count themselves. Past about 5 nM the population switches on group behaviour — biofilm matrix and, in pathogens, virulence factors.',
+    effects: [{ target: 'LuxR', kind: 'agonist', receptor: 'LuxR', ec50: 5e-9, n: 2, emax: 1, kingdoms: ['bacteria'] }],
+  }),
 ];

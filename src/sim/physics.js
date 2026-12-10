@@ -326,3 +326,23 @@ export function o2DropPerCell(squareUm, depthUm, molPerSecond = O2_PER_CELL_MOL_
 // A 100 µm film does this in seconds, a 2 mm dish takes about a quarter of an hour, which is
 // why monolayers stay oxygenated and thick cultures and spheroids do not.
 export function o2SurfaceExchange(depthUm, D = 2000) { return 2 * D / (depthUm * depthUm); }
+
+// ---------------------------------------------------------------- glucose field
+// A mammalian cell in culture consumes roughly 2e-16 mol of glucose per second
+// (BioNumbers BNID 111474: 100–400 fmol/cell/h for HeLa and CHO lines). Bacteria take
+// much less per cell but divide far faster; the per-type multiplier handles that.
+export const GLUCOSE_PER_CELL_MOL_S = 2e-16;
+// Free-solution diffusion coefficient of glucose in water at 25 °C, 600 µm²/s
+// (Phillips, Physical Biology of the Cell, table of small-molecule diffusion constants).
+export const GLUCOSE_D_UM2_S = 600;
+
+// Fall in local glucose (mM per second) caused by one cell sitting in a grid square of
+// side squareUm in a dish filled to depthUm. Volume in litres = area × depth × 1e-15.
+export function glucoseDropPerCell(squareUm, depthUm = 2000, molPerS = GLUCOSE_PER_CELL_MOL_S) {
+  const litres = squareUm * squareUm * depthUm * 1e-15;
+  return (molPerS / litres) * 1000; // mol/L/s → mM/s
+}
+// Rate (1/s) at which a square re-equilibrates with the bulk medium above it: k = 2D/L².
+export function glucoseSurfaceExchange(depthUm, D = GLUCOSE_D_UM2_S) {
+  return (2 * D) / (depthUm * depthUm);
+}

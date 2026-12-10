@@ -50,7 +50,7 @@ function buildTopbar() {
   tc.append(play);
   SPEEDS.forEach((s, i) => tc.append(h('button', { class: 'btn sm speed' + (s === app.speed ? ' on' : ''), 'data-s': s, title: `Speed ${s}× (key ${i + 1})`, onclick: () => setSpeed(s) }, s >= 1000 ? s / 1000 + 'k×' : s + '×')));
   const clock = h('span', { class: 'mono', id: 'clock', style: { minWidth: '92px', marginLeft: '6px', color: 'var(--muted)', fontSize: '12px' } }, '0 s');
-  tc.append(clock);
+  tc.append(clock, h('button', { class: 'btn', title: 'Clear the culture — empty the dish (X)', 'aria-label': 'Clear the culture', onclick: () => clearCulture() }, '🧹 Clear'));
   const vc = $('#viewControls');
   const modeSel = h('select', { 'aria-label': 'View mode', title: 'Microscopy view mode (M)', onchange: (e) => setMode(+e.target.value) }, ...VIEW_MODES.map((m) => h('option', { value: m.id }, m.name)));
   app.ui.modeSel = modeSel;
@@ -147,6 +147,7 @@ window.addEventListener('keydown', (e) => {
   else if (k === 'e' || k === 'E') explorer && explorer.active ? closeExplorer() : openExplorer();
   else if (k === 'h' || k === 'H' || k === '?') showHelp();
   else if (k === 'f' || k === 'F') app.emit('focusSelected');
+  else if (k === 'x' || k === 'X') clearCulture();
   else if (k === '+' || k === '=') zoomAt(1.25, innerWidth / 2, innerHeight / 2);
   else if (k === '-' || k === '_') zoomAt(0.8, innerWidth / 2, innerHeight / 2);
   else if (k === 'Delete' || k === 'Backspace') { const c = app.selected(); if (c) { world.remove(c); app.selectedId = null; refreshInspector(true); } }
@@ -314,6 +315,24 @@ world.on('death', ({ cell, mode, why }) => { if (deathLogN++ < 300 || cell.id ==
 world.on('mutation', ({ cell, cls }) => { log(`Mutation! ${reg.cell(cell.type).name} #${cell.id} became resistant (${cls})`, 'bad'); app.emit('mutation', { cell, cls }); });
 world.onSpike = () => { world.spikes++; crackle(); };
 world.onBeat = () => { world.beats++; heartbeat(); };
+
+// Empties the dish: cells, chemicals, diseases, drugs, flow and injuries all go.
+// The medium, temperature and view are left exactly as you set them.
+function clearCulture() {
+  const n = world.cells.length;
+  world.clear();
+  world.env.clearChem();
+  world.env.resetO2();
+  world.flow = null;
+  app.disease?.clear?.();
+  app.pharmacy?.active?.clear?.();
+  app.selectedId = null;
+  refreshInspector(true);
+  app.emit('paletteRefresh');
+  log(n ? `Culture cleared — ${n} cell${n === 1 ? '' : 's'} removed` : 'Culture already empty', 'act');
+  toast(n ? `Cleared ${n} cells and every added chemical` : 'The dish was already empty');
+}
+app.clearCulture = clearCulture;
 
 // ---------------- default scene ----------------
 function defaultScene() {

@@ -7,8 +7,8 @@ const TABS = [
   { id: 'cells', label: '🧫 Cells' }, { id: 'chems', label: '⚗ Chemicals' }, { id: 'diseases', label: '🦠 Diseases' },
   { id: 'meds', label: '💊 Medicines' }, { id: 'tools', label: '🔬 Tools' }, { id: 'skills', label: '🏆 Skills' },
 ];
-const GROUP_ORDER = { human: 0, fish: 1, plant: 2, animal: 3, microbe: 4 };
-const GROUP_NAME = { human: 'Human', fish: 'Fish', plant: 'Plant', animal: 'Other animals', microbe: 'Microbes & viruses' };
+const GROUP_ORDER = { human: 0, mammal: 1, bird: 2, reptile: 3, amphib: 4, fish: 5, plant: 6, animal: 7, microbe: 8 };
+const GROUP_NAME = { human: 'Human', mammal: 'Other mammals', bird: 'Birds', reptile: 'Reptiles', amphib: 'Amphibians', fish: 'Fish', plant: 'Plant', animal: 'Invertebrates & other animals', microbe: 'Microbes & viruses' };
 
 let current = 'cells';
 const providers = {};

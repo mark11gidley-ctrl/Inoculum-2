@@ -63,6 +63,23 @@ function benchDish(app) {
       row('Re-supply rate', f(hyp.o2Supply, 4) + ' /s', '2D/L² for the fill depth'),
       row('Krogh penetration at this PO₂', f(PH.kroghPenetration(hyp.o2), 0) + ' µm', 'how far O₂ reaches into working tissue'),
     ]));
+    out.append(h('h4', {}, 'Glucose in the dish'), table([
+      row('Set point (the medium)', f(hyp.glucose, 2) + ' mM'),
+      row('Mean in the medium', f(hyp.meanGlucose(), 2) + ' mM'),
+      row('Lowest anywhere', f(hyp.minGlucose(), 2) + ' mM', hyp.minGlucose() < hyp.glucose * 0.5 ? 'a colony is starving its own middle' : 'no local starvation'),
+      row('Consumption per cell', hyp.gluPerCell.toExponential(2) + ' mM/s', '2 × 10⁻¹⁶ mol/s; four times this on glycolysis alone'),
+      row('Re-supply rate', hyp.gluSupply.toExponential(2) + ' /s', '2D/L² for the fill depth'),
+    ]));
+    const S = app.world.interStats;
+    out.append(h('h4', {}, 'What the cells are doing to each other'), table([
+      row('Following a gradient', String(S.recruited), 'cells climbing fMLP, damage signals or chemokine right now'),
+      row('Arrested by their neighbours', String(S.inhibited), 'contact inhibition — they resume when the crowd thins'),
+      row('Bacteria at quorum', String(S.quorum), 'above 5 nM autoinducer: biofilm behaviour switches on'),
+      row('T cells activated by contact', String(S.presented), 'antigen presentation needs touching, not proximity'),
+      row('B cells licensed', String(S.helped), 'help given by activated CD4 cells'),
+      row('Damage signal peak', app.world.env.max('damp').toExponential(2) + ' M', 'released by necrosis, never by apoptosis'),
+      row('Bacterial fMLP peak', app.world.env.max('fmlp').toExponential(2) + ' M', 'what the neutrophils are smelling'),
+    ]));
   };
   pick.onchange = draw;
   refresh(); draw();
@@ -72,6 +89,8 @@ function benchDish(app) {
     h('label', {}, h('input', { type: 'checkbox', checked: app.world.brownian, onchange: (e) => { app.world.brownian = e.target.checked; } }), ' Brownian motion'),
     h('label', {}, h('input', { type: 'checkbox', checked: app.world.adhesionOn, onchange: (e) => { app.world.adhesionOn = e.target.checked; } }), ' Adhesion'),
     h('label', {}, h('input', { type: 'checkbox', checked: app.world.env.o2On, onchange: (e) => { app.world.env.o2On = e.target.checked; draw(); } }), ' Oxygen field'),
+    h('label', {}, h('input', { type: 'checkbox', checked: app.world.env.gluOn, onchange: (e) => { app.world.env.gluOn = e.target.checked; draw(); } }), ' Glucose field'),
+    h('label', {}, h('input', { type: 'checkbox', checked: app.world.interactionsOn, onchange: (e) => { app.world.interactionsOn = e.target.checked; draw(); } }), ' Cell–cell interactions'),
   );
   body.append(
     h('p', { class: 'dim' }, 'Everything here is computed from the cell and the medium you actually have in the dish — no fitted constants.'),

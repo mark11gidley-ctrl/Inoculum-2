@@ -809,6 +809,105 @@ check('Every cell type has a physical description', 'density, stiffness, mass an
   return [bad.length === 0, reg.cells.length + ' cell types, ' + bad.length + ' without usable physical properties'];
 });
 
+
+// ---------- cell–cell interactions ----------
+check('Glucose consumption per cell (BioNumbers 111474)', '2 × 10⁻¹⁶ mol/s → ≈ 6 × 10⁻⁵ mM/s in a 42 µm square', () => {
+  const d = PH.glucoseDropPerCell(41.7, 2000);
+  return [within(d, 4e-5, 8e-5), d.toExponential(2) + ' mM/s'];
+});
+check('Glucose refills a shallow film faster than a deep dish', '100 µm film ≈ 400× a 2 mm dish', () => {
+  const r = PH.glucoseSurfaceExchange(100) / PH.glucoseSurfaceExchange(2000);
+  return [within(r, 390, 410), f(r, 0) + '×'];
+});
+check('A packed colony digs a hole in the local glucose', 'centre below the bulk 11.1 mM', (reg) => {
+  const w = new World(reg, { seed: 12, size: 400 });
+  w.env.setDepth(150);
+  for (let i = 0; i < 300; i++) { const a = w.rng() * 6.283, r = 60 * Math.sqrt(w.rng()); w.spawn('hepatocyte', 200 + Math.cos(a) * r, 200 + Math.sin(a) * r); }
+  for (let i = 0; i < 400; i++) w.step(5);
+  const min = w.env.minGlucose(), bulk = w.env.glucose;
+  return [min < bulk - 0.2, f(min, 2) + ' mM vs bulk ' + f(bulk, 2) + ' mM'];
+});
+check('Contact inhibition arrests a confluent sheet', 'crowded cells quiescent, sparse ones not', (reg) => {
+  const dense = new World(reg, { seed: 5, size: 400 });
+  for (let i = 0; i < 150; i++) dense.spawn('fibroblast', 200 + (dense.rng() - 0.5) * 110, 200 + (dense.rng() - 0.5) * 110);
+  for (let i = 0; i < 200; i++) dense.step(5);
+  const sparse = new World(reg, { seed: 5, size: 400 });
+  for (let i = 0; i < 25; i++) sparse.spawn('fibroblast', 200 + (sparse.rng() - 0.5) * 350, 200 + (sparse.rng() - 0.5) * 350);
+  for (let i = 0; i < 200; i++) sparse.step(5);
+  const a = dense.interStats.inhibited, b = sparse.interStats.inhibited;
+  return [a > dense.cells.length * 0.3 && b === 0, a + ' of ' + dense.cells.length + ' arrested, sparse ' + b];
+});
+check('Cancer cells ignore contact inhibition', 'they keep cycling while their neighbours stop', (reg) => {
+  const w = new World(reg, { seed: 6, size: 400 });
+  for (let i = 0; i < 120; i++) { const c = w.spawn('fibroblast', 200 + (w.rng() - 0.5) * 110, 200 + (w.rng() - 0.5) * 110); if (i < 20) c.flags.cancer = true; }
+  for (let i = 0; i < 150; i++) w.step(5);
+  let tumourArrested = 0, normalArrested = 0;
+  for (const c of w.cells) { if (c.flags.cancer) { if (c.flags.contactInhibited) tumourArrested++; } else if (c.flags.contactInhibited) normalArrested++; }
+  return [tumourArrested === 0 && normalArrested > 0, tumourArrested + ' tumour cells arrested vs ' + normalArrested + ' normal'];
+});
+check('A bacterial colony builds an fMLP gradient', 'falls off over a few hundred µm', (reg) => {
+  const w = new World(reg, { seed: 3, size: 800 });
+  for (let i = 0; i < 30; i++) { const c = w.spawn('staph', 600 + (w.rng() - 0.5) * 30, 400 + (w.rng() - 0.5) * 30); c.fixed = true; }
+  for (let i = 0; i < 600; i++) w.step(2);
+  const near = w.env.sample('fmlp', 560, 400), far = w.env.sample('fmlp', 150, 400);
+  return [near > far * 3 && near > 1e-9, near.toExponential(1) + ' M at the colony vs ' + far.toExponential(1) + ' M 450 µm away'];
+});
+check('Neutrophils follow that gradient to the colony', 'they close most of a 270 µm gap', (reg) => {
+  const w = new World(reg, { seed: 4, size: 800 });
+  for (let i = 0; i < 30; i++) { const c = w.spawn('staph', 600 + (w.rng() - 0.5) * 30, 400 + (w.rng() - 0.5) * 30); c.fixed = true; }
+  const n = [];
+  for (let i = 0; i < 20; i++) n.push(w.spawn('neutrophil', 330 + (w.rng() - 0.5) * 30, 400 + (w.rng() - 0.5) * 30));
+  const d = (a) => a.reduce((s, c) => s + Math.hypot(600 - c.x, 400 - c.y), 0) / Math.max(1, a.length);
+  const d0 = d(n);
+  for (let i = 0; i < 900; i++) w.step(2);
+  const d1 = d(n.filter((c) => c.alive));
+  return [d1 < d0 * 0.5, f(d0, 0) + ' µm → ' + f(d1, 0) + ' µm'];
+});
+check('Necrosis releases damage signals, apoptosis does not', 'DAMP only from the necrotic dish', (reg) => {
+  const mk = (mode) => {
+    const w = new World(reg, { seed: 8, size: 300 });
+    for (let i = 0; i < 20; i++) { const c = w.spawn('hepatocyte', 150 + (w.rng() - 0.5) * 80, 150 + (w.rng() - 0.5) * 80); c.alive = false; c.deathMode = mode; c.deadT = 1; }
+    for (let i = 0; i < 20; i++) w.step(2);
+    return w.env.max('damp');
+  };
+  const nec = mk('necrosis'), apo = mk('apoptosis');
+  return [nec > 1e-10 && apo === 0, 'necrotic ' + nec.toExponential(1) + ' M, apoptotic ' + apo.toExponential(1) + ' M'];
+});
+check('Bacteria reach a quorum only when crowded', 'dense colony switches on, sparse one does not', (reg) => {
+  const run = (n, size, spread) => {
+    const w = new World(reg, { seed: 7, size });
+    for (let i = 0; i < n; i++) { const c = w.spawn('staph', size / 2 + (w.rng() - 0.5) * spread, size / 2 + (w.rng() - 0.5) * spread); c.fixed = true; }
+    for (let i = 0; i < 300; i++) w.step(5);
+    const q = w.cells.filter((c) => c.flags.quorum).length;
+    return [q / Math.max(1, w.cells.length), q, w.cells.length];
+  };
+  const dense = run(80, 400, 60), sparse = run(8, 1600, 1400);
+  return [dense[0] > 0.5 && sparse[0] < 0.05, 'crowded ' + dense[1] + '/' + dense[2] + ', scattered ' + sparse[1] + '/' + sparse[2]];
+});
+check('A dendritic cell activates a T cell it touches', 'contact is required, not proximity alone', (reg) => {
+  const w = new World(reg, { seed: 10, size: 300 });
+  const dc = w.spawn('dendritic', 150, 150); dc.eaten = 1; dc.fixed = true;
+  const near = w.spawn('cd4', 150 + 10, 150); near.fixed = true;
+  const far = w.spawn('cd4', 150, 150 + 120); far.fixed = true;
+  for (let i = 0; i < 20; i++) w.step(2);
+  return [!!near.flags.activated && !far.flags.activated, 'touching ' + (near.flags.activated ? 'activated' : 'not') + ', distant ' + (far.flags.activated ? 'activated' : 'not')];
+});
+check('An activated helper T cell licenses a B cell on contact', 'B cell becomes activated', (reg) => {
+  const w = new World(reg, { seed: 11, size: 300 });
+  const t = w.spawn('cd4', 150, 150); t.flags.activated = true; t.fixed = true;
+  const b = w.spawn('bcell', 150 + 9, 150); b.fixed = true;
+  for (let i = 0; i < 20; i++) w.step(2);
+  return [!!b.flags.helped && !!b.flags.activated, b.flags.helped ? 'helped and activated' : 'no help given'];
+});
+check('Diffusion with destruction keeps a gradient instead of washing flat', 'decay length ≈ √(D·τ)', (reg) => {
+  const w = new World(reg, { seed: 13, size: 800 });
+  const c = w.spawn('staph', 400, 400); c.fixed = true;
+  for (let i = 0; i < 400; i++) { w.env.add('fmlp', 'drop', { x: 400, y: 400, conc: 2e-9, radius: 20 }); w.step(2); }
+  const a = w.env.sample('fmlp', 400, 400), b = w.env.sample('fmlp', 400 + 185, 400);
+  const ratio = a / Math.max(b, 1e-18);
+  return [ratio > 1.6 && ratio < 12, f(ratio, 1) + '× drop over one decay length'];
+});
+
 export function runAccuracyChecks(reg) {
   return CHECKS.map((c) => {
     try { const [pass, got] = c.fn(reg); return { name: c.name, expected: c.expected, got, pass: !!pass }; }

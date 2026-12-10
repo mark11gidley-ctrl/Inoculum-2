@@ -1,7 +1,7 @@
 // Environment: medium chemistry + 2D concentration grids for added chemicals (Fick diffusion).
 import { MEDIA } from '../data/values.js';
 import { gaussianBlur2D, diffusionSigma, solvePH, acidForPH, clamp } from './models.js';
-import { waterViscosity, diffusionAtTemp, mediumViscosity, o2DropPerCell, o2SurfaceExchange } from './physics.js';
+import { waterViscosity, diffusionAtTemp, mediumViscosity, o2DropPerCell, o2SurfaceExchange, glucoseDropPerCell, glucoseSurfaceExchange, GLUCOSE_D_UM2_S } from './physics.js';
 
 export class Env {
   constructor(size = 2000, n = 48, chemLookup = () => null) {
@@ -23,6 +23,11 @@ export class Env {
     this.o2grid = null; this.o2On = true;
     this.o2Supply = o2SurfaceExchange(this.depthUm);
     this.o2PerCell = o2DropPerCell(this.dx, this.depthUm);
+    // Glucose field: same treatment as oxygen. Cells eat it where they sit, the bulk
+    // medium above the dish refills it, and a dense colony can starve its own middle.
+    this.gluGrid = null; this.gluOn = true;
+    this.gluSupply = glucoseSurfaceExchange(this.depthUm);
+    this.gluPerCell = glucoseDropPerCell(this.dx, this.depthUm);
   }
   setMedium(id) {
     const m = MEDIA[id] || MEDIA.culture;
@@ -40,8 +45,41 @@ export class Env {
     this.depthUm = Math.max(20, um);
     this.o2Supply = o2SurfaceExchange(this.depthUm);
     this.o2PerCell = o2DropPerCell(this.dx, this.depthUm);
+    this.gluSupply = glucoseSurfaceExchange(this.depthUm);
+    this.gluPerCell = glucoseDropPerCell(this.dx, this.depthUm);
   }
-  resetO2() { if (this.o2grid) this.o2grid.fill(this.o2); }
+  resetO2() { if (this.o2grid) this.o2grid.fill(this.o2); if (this.gluGrid) this.gluGrid.fill(this.glucose); }
+  // ---------- glucose field ----------
+  gluField() {
+    if (!this.gluGrid) { this.gluGrid = new Float32Array(this.n * this.n); this.gluGrid.fill(this.glucose); }
+    return this.gluGrid;
+  }
+  localGlucose(x, y) {
+    if (!this.gluOn || !this.gluGrid) return this.glucose;
+    const n = this.n;
+    const fx = clamp(x / this.dx - 0.5, 0, n - 1.001), fy = clamp(y / this.dx - 0.5, 0, n - 1.001);
+    const i = fx | 0, j = fy | 0, tx = fx - i, ty = fy - j;
+    const g = this.gluGrid;
+    const a = g[j * n + i], b = g[j * n + i + 1], c = g[(j + 1) * n + i], d = g[(j + 1) * n + i + 1];
+    return Math.max(0, (a * (1 - tx) + b * tx) * (1 - ty) + (c * (1 - tx) + d * tx) * ty);
+  }
+  consumeGlucose(x, y, mM) {
+    if (!this.gluOn) return;
+    const g = this.gluField(), n = this.n;
+    const i = clamp(Math.floor(x / this.dx), 0, n - 1), j = clamp(Math.floor(y / this.dx), 0, n - 1);
+    const k = j * n + i;
+    g[k] = Math.max(0, g[k] - mM);
+  }
+  stepGlucose(dt) {
+    if (!this.gluOn || !this.gluGrid || dt <= 0) return;
+    const g = this.gluGrid;
+    const D = diffusionAtTemp(GLUCOSE_D_UM2_S, this.temp, mediumViscosity(this.mediumId, this.temp), 25, waterViscosity(25));
+    gaussianBlur2D(g, this.n, this.n, diffusionSigma(D, dt, this.dx), this.tmp);
+    const f = Math.exp(-this.gluSupply * dt), target = this.glucose;
+    for (let i = 0; i < g.length; i++) g[i] = target + (g[i] - target) * f;
+  }
+  meanGlucose() { if (!this.gluGrid) return this.glucose; let s = 0; for (const v of this.gluGrid) s += v; return s / this.gluGrid.length; }
+  minGlucose() { if (!this.gluGrid) return this.glucose; let m = Infinity; for (const v of this.gluGrid) if (v < m) m = v; return m; }
   // Local PO₂ in mmHg at a point.
   localO2(x, y) {
     if (!this.o2On || !this.o2grid) return this.o2;
@@ -117,7 +155,7 @@ export class Env {
   max(id) { const g = this.grids.get(id); if (!g) return 0; let s = 0; for (const v of g) if (v > s) s = v; return s; }
   // Local conditions at a point (all ions mM, osm mOsm/L, glucose mM)
   local(x, y) {
-    const L = { temp: this.temp, o2: this.o2On && this.o2grid ? this.localO2(x, y) : this.o2, glucose: this.glucose, nao: this.m.na, ko: this.m.k, clo: this.m.cl, cao: this.m.ca, osm: this.osm, light: this.light, acid: this.acid, chems: null };
+    const L = { temp: this.temp, o2: this.o2On && this.o2grid ? this.localO2(x, y) : this.o2, glucose: this.gluOn && this.gluGrid ? this.localGlucose(x, y) : this.glucose, nao: this.m.na, ko: this.m.k, clo: this.m.cl, cao: this.m.ca, osm: this.osm, light: this.light, acid: this.acid, chems: null };
     if (this.grids.size) {
       L.chems = {};
       let addAcid = 0, buf = 0;
@@ -142,16 +180,25 @@ export class Env {
   step(dt) {
     if (dt <= 0) return;
     this.stepO2(dt);
+    this.stepGlucose(dt);
     // Stokes–Einstein: tabulated D values are for water at 25 °C, so they scale with T/η.
     // Chilling to 4 °C halves diffusion; a viscous medium slows it much further.
     const eta = mediumViscosity(this.mediumId, this.temp);
     for (const [id, g] of this.grids) {
       const info = this.chemLookup(id) || {};
       const D = diffusionAtTemp(info.D ?? 500, this.temp, eta, 25, waterViscosity(25)); // µm²/s
-      gaussianBlur2D(g, this.n, this.n, diffusionSigma(D, dt, this.dx), this.tmp);
       const hl = info.halfLife ?? Infinity;
-      let k = (isFinite(hl) ? Math.LN2 / hl : 0) + this.perfusion;
-      if (k > 0) { const f = Math.exp(-k * dt); for (let i = 0; i < g.length; i++) g[i] *= f; }
+      const k = (isFinite(hl) ? Math.LN2 / hl : 0) + this.perfusion;
+      // A substance that is both spreading and being destroyed settles into a gradient with
+      // a decay length of √(D·τ). Blurring a whole timestep at once would wash that out, so
+      // when one step would spread the field further than a grid square we split it: the
+      // variance adds up to the same diffusion, but destruction gets to act in between.
+      const passes = Math.min(8, Math.max(1, Math.ceil((diffusionSigma(D, dt, this.dx) ** 2))));
+      const sub = dt / passes, fSub = k > 0 ? Math.exp(-k * sub) : 1;
+      for (let p = 0; p < passes; p++) {
+        gaussianBlur2D(g, this.n, this.n, diffusionSigma(D, sub, this.dx), this.tmp);
+        if (fSub !== 1) for (let i = 0; i < g.length; i++) g[i] *= fSub;
+      }
       // reactions / interactions
       if (info.neutralizes) {
         const o = this.grids.get(info.neutralizes);

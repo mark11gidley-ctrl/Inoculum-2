@@ -98,6 +98,14 @@ export function updateCell(c, type, world, dt) {
       const demand = o2f * fx.ox * (1 - fx.uncouple * 0.5) * (P.o2Use ?? 1) * ((c.r || 5) / 7) ** 2;
       if (demand > 0) world.env.consumeO2(c.x, c.y, demand * world.env.o2PerCell * dt);
     }
+    // Glucose leaves the medium too (≈2 × 10⁻¹⁶ mol/s per cell). A cell on glycolysis alone
+    // burns far more of it per unit of ATP — the Pasteur effect — so crowded anaerobic
+    // patches run their sugar down fastest and then compete for what diffuses back in.
+    if (world.env.gluOn && c.alive && !P.photo) {
+      const glyShare = P.mito && fx.ox > 0 ? 1 : 4; // 36 ATP per glucose aerobically vs 2
+      const eat = glyShare * (P.o2Use ?? 1) * ((c.r || 5) / 7) ** 2 * (c.spore ? 0.05 : 1);
+      world.env.consumeGlucose(c.x, c.y, eat * world.env.gluPerCell * dt);
+    }
   }
   const atpF = clamp(c.atp / 0.6, 0, 1);
 
@@ -207,7 +215,7 @@ function growMicrobe(c, type, world, L, fx, dt, Tf) {
   c.r = c.r0 * Math.min(1.45, sc) * c.sizeF;
   if (type.style && type.style.fam === 24 && type.style.variant === 3) c.mitosis = clamp((c.mass - 1.2) / 0.8, 0, 1);
   else c.mitosis = clamp((c.mass - 1.85) / 0.15, 0, 1) * 0.99;
-  if (c.mass >= 2) { c.mass = 1; world.divide(c, type); }
+  if (c.mass >= 2 && !c.flags.contactInhibited) { c.mass = 1; world.divide(c, type); }
   // sporulation under starvation (Bacillus)
   if (type.behaviors.includes('sporulate') && L.glucose < 0.05 && !c.spore) { c.sporeT = (c.sporeT || 0) + dt; if (c.sporeT > 8 * 3600) { c.spore = true; c.flags.spore = true; } }
   if (c.spore && L.glucose > 1) { c.sporeT = (c.sporeT || 0) - dt * 4; if (c.sporeT <= 0) { c.spore = false; c.flags.spore = false; } }
@@ -246,6 +254,11 @@ function advanceCycle(c, type, world, L, fx, dt, Tf) {
   }
   c.phaseT += rate;
   const order = ['G1', 'S', 'G2', 'M'];
+  // Contact inhibition acts at the restriction point: a crowded cell waits in G1 (it is
+  // then in G0) and resumes the moment a neighbour leaves. A cell already past the
+  // restriction point finishes the cycle it started — as real cells do (Alberts).
+  if (c.phase === 'G1' && c.flags.contactInhibited) { c.phaseT = Math.min(c.phaseT, cy.G1); c.quiescent = true; return; }
+  c.quiescent = false;
   if (c.phaseT >= cy[c.phase]) {
     c.phaseT -= cy[c.phase]; c.arrestT = 0;
     const next = order[(order.indexOf(c.phase) + 1) % 4];

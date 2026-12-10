@@ -132,7 +132,7 @@ function accessPanel(app) {
     h('p', { class: 'muted' }, 'Medium holds 60 fps with about a thousand cells on typical hardware. Low turns off bloom and halves the render scale; Ultra supersamples for photo mode.'),
     h('h4', {}, 'Keyboard'),
     h('table', { class: 't' }, h('tbody', {},
-      ...[['Space', 'Play / pause'], ['1–5', 'Speed 1× to 10 000×'], ['m / Shift+m', 'Next / previous view mode'], ['c', 'Compare cells'], ['g', 'Environment & chemicals'], ['l', 'Laboratory results'], ['d', 'Doctor mode'], ['r', 'Presets and scenes'], ['a', 'Accuracy check'], ['e', '3D explorer'], ['p', 'Photo mode'], ['f', 'Focus on the selected cell'], ['h or ?', 'Help'], ['+ / −', 'Zoom'], ['0 / Home', 'Fit the dish'], ['Delete', 'Remove the selected cell'], ['Esc', 'Close dialog']]
+      ...[['Space', 'Play / pause'], ['1–5', 'Speed 1× to 10 000×'], ['m / Shift+m', 'Next / previous view mode'], ['c', 'Compare cells'], ['g', 'Environment & chemicals'], ['l', 'Laboratory results'], ['d', 'Doctor mode'], ['r', 'Presets and scenes'], ['a', 'Accuracy check'], ['e', '3D explorer'], ['p', 'Photo mode'], ['f', 'Focus on the selected cell'], ['x', 'Clear the culture'], ['h or ?', 'Help'], ['+ / −', 'Zoom'], ['0 / Home', 'Fit the dish'], ['Delete', 'Remove the selected cell'], ['Esc', 'Close dialog']]
         .map(([k, v]) => h('tr', {}, h('td', {}, h('b', {}, k)), h('td', {}, v))))));
   openModal('♿ Accessibility & quality', body, { wide: true });
 }

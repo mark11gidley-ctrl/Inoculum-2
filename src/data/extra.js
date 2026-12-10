@@ -2,6 +2,8 @@
 export { OTHER_CELLS } from './cells_other.js';
 export { MORE_CELLS } from './cells_more.js';
 export { MORE_CELLS2 } from './cells_more2.js';
+export { VERTEBRATE_CELLS } from './cells_vertebrates.js';
+export { MORE_CELLS3 } from './cells_more3.js';
 import { CHEMICALS as CHEM1 } from './chemicals.js';
 import { CHEMICALS2 } from './chemicals2.js';
 export const CHEMICALS = [...CHEM1, ...CHEMICALS2];

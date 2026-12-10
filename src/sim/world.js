@@ -4,6 +4,7 @@ import { makeRng, clamp } from './models.js';
 import { initCell, updateCell, kill } from './cellsim.js';
 import { InfectionEngine } from './infection.js';
 import * as PH from './physics.js';
+import { stepInteractions } from './interactions.js';
 
 class SpatialHash {
   constructor(cell = 40) { this.s = cell; this.map = new Map(); }
@@ -36,7 +37,8 @@ export class World {
     this.immune = { antibody: 0, cd8Active: false, memory: {} };
     // physics: real fluid mechanics. gravity 0 = horizontal dish seen from above (the default),
     // 1 = one g pulling down the screen, higher values model a centrifuge.
-    this.physicsOn = true;
+    this.physicsOn = true; this.interactionsOn = true;
+    this.interStats = { presented: 0, helped: 0, recruited: 0, inhibited: 0, quorum: 0 };
     this.gravityG = 0; this.brownian = true; this.adhesionOn = true;
     this.propsCache = new Map();
     this.shearPa = 0; this.lastDetach = 0;
@@ -133,6 +135,7 @@ export class World {
       const t = this.typeOf(c);
       updateCell(c, t, this, dt);
     }
+    stepInteractions(this, dt);
     for (const h of this.worldHooks) h(this, dt);
     this.physics(dt);
     // remove long-dead cells (cleared by phagocytes / disintegrated)
