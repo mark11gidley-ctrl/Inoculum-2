@@ -974,6 +974,91 @@ check('Cells clear a drug from the medium around them', 'liver cells faster than
   return [liver < fibro && fibro < empty && pull > 1, 'hepatocytes took ' + f(pull, 1) + '% of the drug in 6 h, more than fibroblasts (' + f((1 - fibro / empty) * 100, 1) + '%)'];
 });
 
+// ---------- cell–cell junctions ----------
+import { junctionSummary, kitOf } from './junctions.js';
+function sheet(reg, id, seed = 31) {
+  const w = new World(reg, { seed, size: 400 });
+  w.env.setMedium('culture');
+  for (let i = 0; i < 25; i++) { const c = w.spawn(id, 150 + (i % 5) * 14, 150 + Math.floor(i / 5) * 14); c.fixed = true; }
+  return w;
+}
+check('Epithelial cells build cadherin junctions into a sheet', 'adherens + desmosome + tight junctions form', (reg) => {
+  const w = sheet(reg, 'keratinocyte');
+  for (let i = 0; i < 400; i++) w.step(5);
+  const by = junctionSummary(w).by;
+  return [(by.adherens || 0) > 10 && (by.desmosome || 0) > 0, `${by.adherens || 0} adherens, ${by.desmosome || 0} desmosome, ${by.tight || 0} tight`];
+});
+check('Removing calcium dissolves cadherin junctions (calcium switch)', 'EGTA opens the monolayer', (reg) => {
+  const w = sheet(reg, 'keratinocyte');
+  for (let i = 0; i < 400; i++) w.step(5);
+  const before = junctionSummary(w).by.adherens || 0;
+  w.env.add('egta', 'flood', { conc: 5e-3 });
+  for (let i = 0; i < 200; i++) w.step(2);
+  const after = junctionSummary(w).by.adherens || 0;
+  return [before > 8 && after < before * 0.3, `${before} adherens before EGTA, ${after} after`];
+});
+check('Gap junctions couple cardiomyocytes into one rhythm', 'beating phases synchronise', (reg) => {
+  const w = new World(reg, { seed: 7, size: 400 });
+  w.env.setMedium('plasma');
+  for (let i = 0; i < 8; i++) w.spawn('cardiomyocyte', 120 + i * 20, 200, { fixed: true });
+  for (let i = 0; i < 600; i++) w.step(1);
+  const ph = w.cells.map((c) => c.beatPh % 1);
+  const spread = Math.max(...ph) - Math.min(...ph);
+  const coupled = junctionSummary(w).by.gap || 0;
+  return [coupled > 0 && spread < 0.25, `${coupled} gap junctions, beat-phase spread ${f(spread, 2)}`];
+});
+check('A gap-junction blocker uncouples the cells', 'carbenoxolone closes the channels', (reg) => {
+  const run = (block) => {
+    const w = new World(reg, { seed: 7, size: 400 });
+    w.env.setMedium('plasma');
+    for (let i = 0; i < 8; i++) w.spawn('cardiomyocyte', 120 + i * 20, 200, { fixed: true });
+    for (let i = 0; i < 300; i++) w.step(1);
+    if (block) w.env.add('carbenoxolone', 'flood', { conc: 2e-4 });
+    for (let i = 0; i < 120; i++) w.step(1);
+    let open = 0, n = 0; for (const arr of w.bonds.values()) for (const b of arr) if (b.type === 'gap') { open += b.open; n++; }
+    return n ? open / n : 1;
+  };
+  const openCtrl = run(false), openBlk = run(true);
+  return [openBlk < openCtrl * 0.3, `channels ${f(openCtrl * 100, 0)}% open normally, ${f(openBlk * 100, 0)}% with carbenoxolone`];
+});
+check('Streptococci stay joined in chains after division', 'daughters do not separate', (reg) => {
+  const w = new World(reg, { seed: 3, size: 400 });
+  w.env.setMedium('culture');
+  w.spawn('strep', 200, 200);
+  for (let i = 0; i < 1800; i++) w.step(2);
+  const chains = junctionSummary(w).by.chain || 0;
+  return [chains >= 2, `${w.cells.length} cells, ${chains} chain links`];
+});
+check('Conjugation spreads a resistance plasmid to neighbours', 'R-plasmid transfers cell to cell', (reg) => {
+  const w = new World(reg, { seed: 5, size: 250 });
+  w.env.setMedium('culture');
+  const d = w.spawn('ecoli', 125, 125); d.resist = { betaLactam: 200 }; d.flags.plasmid = true;
+  for (let i = 0; i < 60; i++) w.spawn('ecoli', 90 + (w.rng()) * 70, 90 + (w.rng()) * 70);
+  const start = w.cells.filter((c) => (c.resist.betaLactam || 1) >= 50).length;
+  for (let i = 0; i < 900; i++) w.step(2);
+  const end = w.cells.filter((c) => (c.resist.betaLactam || 1) >= 50).length;
+  return [w.jStats.conjugations > 0 && end > start, `${start} resistant → ${end} after ${w.jStats.conjugations} conjugations`];
+});
+check('Intrinsic resistance does not ride on a plasmid', 'E. coli does not donate its vancomycin resistance', (reg) => {
+  const w = new World(reg, { seed: 5, size: 250 });
+  w.env.setMedium('culture');
+  const d = w.spawn('ecoli', 125, 125); d.flags.plasmid = true; // carries the F plasmid but no acquired R genes
+  for (let i = 0; i < 40; i++) w.spawn('ecoli', 95 + (w.rng()) * 60, 95 + (w.rng()) * 60);
+  for (let i = 0; i < 600; i++) w.step(2);
+  const got = w.cells.some((c) => (c.mutations || []).includes('R-plasmid'));
+  return [!got, got ? 'glycopeptide resistance wrongly transferred' : 'no acquired resistance to transfer — nothing moved'];
+});
+check('A tracer dye spreads only through gap-junction-coupled cells', 'dye fills coupled neighbours', (reg) => {
+  const w = new World(reg, { seed: 9, size: 300 });
+  w.env.setMedium('plasma');
+  const line = [];
+  for (let i = 0; i < 6; i++) line.push(w.spawn('astrocyte', 100 + i * 10, 150, { fixed: true }));
+  for (let i = 0; i < 300; i++) w.step(2);
+  line[0].dye = 1;
+  for (let i = 0; i < 600; i++) w.step(2);
+  const filled = line.filter((c) => (c.dye || 0) > 0.05).length;
+  return [filled >= 3, `${filled} of 6 coupled cells filled with dye`];
+});
 export function runAccuracyChecks(reg) {
   return CHECKS.map((c) => {
     try { const [pass, got] = c.fn(reg); return { name: c.name, expected: c.expected, got, pass: !!pass }; }

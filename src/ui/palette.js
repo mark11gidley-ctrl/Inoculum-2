@@ -5,10 +5,23 @@ import { drawCellIcon, drawGlyph } from '../render/icons.js';
 
 const TABS = [
   { id: 'cells', label: '🧫 Cells' }, { id: 'chems', label: '⚗ Chemicals' }, { id: 'diseases', label: '🦠 Diseases' },
-  { id: 'meds', label: '💊 Medicines' }, { id: 'tools', label: '🔬 Tools' }, { id: 'skills', label: '🏆 Skills' },
+  { id: 'meds', label: '💊 Medicines' }, { id: 'sandbox', label: '🛠 Sandbox' }, { id: 'tools', label: '🔬 Benches' }, { id: 'skills', label: '🏆 Skills' },
 ];
 const GROUP_ORDER = { human: 0, mammal: 1, bird: 2, reptile: 3, amphib: 4, fish: 5, plant: 6, animal: 7, microbe: 8 };
 const GROUP_NAME = { human: 'Human', mammal: 'Other mammals', bird: 'Birds', reptile: 'Reptiles', amphib: 'Amphibians', fish: 'Fish', plant: 'Plant', animal: 'Invertebrates & other animals', microbe: 'Microbes & viruses' };
+// Quick group filters for the cell tab (411 cells) — a chip row that narrows the list fast.
+const CELL_FILTERS = [
+  { id: 'all', label: 'All', test: () => true },
+  { id: 'human', label: 'Human', test: (c) => c.group === 'human' },
+  { id: 'animal', label: 'Animals', test: (c) => ['mammal', 'bird', 'reptile', 'amphib', 'fish', 'animal'].includes(c.group) },
+  { id: 'plant', label: 'Plants', test: (c) => c.group === 'plant' },
+  { id: 'microbe', label: 'Microbes', test: (c) => c.group === 'microbe' && c.kingdomName !== 'virus' },
+  { id: 'virus', label: 'Viruses', test: (c) => c.kingdomName === 'virus' },
+  { id: 'lines', label: 'Cell lines', test: (c) => /Cell line/i.test(c.cat) },
+  { id: 'immune', label: 'Immune', test: (c) => c.cat === 'Immune' },
+  { id: 'neuro', label: 'Neural', test: (c) => c.cat === 'Nervous' || c.cat === 'Sensory' },
+];
+let cellFilter = 'all';
 
 let current = 'cells';
 const providers = {};
@@ -43,6 +56,19 @@ function render() {
   for (const b of document.querySelectorAll('#paletteTabs .btn')) b.classList.toggle('on', b.dataset.tab === current);
   const q = document.getElementById('paletteSearch').value.trim().toLowerCase();
   let items = current === 'cells' ? cellItems() : providers[current] ? providers[current]() : [];
+  // group-filter chips on the cells tab
+  const chipHost = document.getElementById('paletteChips') || (() => { const el = h('div', { id: 'paletteChips' }); document.getElementById('paletteSearch').after(el); return el; })();
+  chipHost.innerHTML = '';
+  if (current === 'cells') {
+    chipHost.style.display = 'flex';
+    for (const f of CELL_FILTERS) {
+      const n = f.id === 'all' ? items.length : items.filter((i) => f.test(app.reg.cell(i.id))).length;
+      if (f.id !== 'all' && !n) continue;
+      chipHost.append(h('button', { class: 'fchip' + (cellFilter === f.id ? ' on' : ''), onclick: () => { cellFilter = f.id; render(); } }, `${f.label} ${f.id === 'all' ? '' : n}`));
+    }
+    const ff = CELL_FILTERS.find((f) => f.id === cellFilter);
+    if (ff && ff.id !== 'all') items = items.filter((i) => ff.test(app.reg.cell(i.id)));
+  } else chipHost.style.display = 'none';
   if (q) items = items.filter((i) => (i.name + ' ' + (i.sub || '') + ' ' + i.cat).toLowerCase().includes(q));
   list.innerHTML = '';
   if (!items.length) { list.append(h('div', { class: 'cat-h' }, 'No matching entries')); return; }

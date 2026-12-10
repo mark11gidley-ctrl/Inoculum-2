@@ -5,6 +5,8 @@ import { initCell, updateCell, kill } from './cellsim.js';
 import { InfectionEngine } from './infection.js';
 import * as PH from './physics.js';
 import { stepInteractions } from './interactions.js';
+import { initJunctions, stepJunctions, junctionMechanics, onDivide as junctionDivide } from './junctions.js';
+import { stepDevices, wallMechanics } from './devices.js';
 
 class SpatialHash {
   constructor(cell = 40) { this.s = cell; this.map = new Map(); }
@@ -45,6 +47,8 @@ export class World {
     this.births = 0; this.deaths = 0;
     this.engulfs = 0; this.ctlKills = 0; this.spikes = 0; this.beats = 0; this.lastDeathMode = null;
     this.infection = new InfectionEngine(this);
+    initJunctions(this);
+    this.devices = []; this.walls = [];
   }
   on(ev, fn) { (this.listeners[ev] ||= []).push(fn); }
   emit(ev, data) { for (const f of this.listeners[ev] || []) f(data); }
@@ -63,6 +67,7 @@ export class World {
     this.byId.delete(c.id);
   }
   clear() { this.cells = []; this.byId.clear(); this.particles = []; this.injuries = []; this.flow = null; this.capHit = false; this.immune = { antibody: 0, cd8Active: false, memory: {} };
+    initJunctions(this); this.devices = []; this.walls = [];
     this.births = this.deaths = this.engulfs = this.ctlKills = this.spikes = this.beats = 0; this.lastDeathMode = null; this.time = 0; }
   query(x, y, r, fn) {
     this.hash.query(x, y, r, fn);
@@ -102,6 +107,9 @@ export class World {
     }
     if (c.flags.cancer && this.rng() < 0.02 * this.mutationBoost) { d.flags = { ...d.flags, p53lost: true }; }
     this.cells.push(d); this.byId.set(d.id, d); this.births++;
+    if (c.gfp) d.gfp = c.gfp;
+    if (c.flags.lethalRad) { kill(c, 'apoptosis', this, 'Mitotic catastrophe: radiation-damaged chromosomes failed at division'); kill(d, 'apoptosis', this, 'Mitotic catastrophe: radiation-damaged chromosomes failed at division'); }
+    junctionDivide(this, c, d, type);
     this.emit('birth', d);
     return d;
   }
@@ -136,6 +144,8 @@ export class World {
       updateCell(c, t, this, dt);
     }
     stepInteractions(this, dt);
+    stepJunctions(this, dt);
+    stepDevices(this, dt);
     for (const h of this.worldHooks) h(this, dt);
     this.physics(dt);
     // remove long-dead cells (cleared by phagocytes / disintegrated)
@@ -199,7 +209,7 @@ export class World {
     // Wall shear stress of the current flow band (Poiseuille: τ = 2η·vmax/R).
     this.shearPa = this.flow ? PH.wallShearStress(Math.abs(this.flow.v), this.flow.r, F.eta) : 0;
     for (const c of this.cells) {
-      if (c.fixed || !c.alive && c.deathMode === 'fixed') continue;
+      if (c.fixed || c.grabbed || !c.alive && c.deathMode === 'fixed') continue;
       const type = this.typeOf(c);
       const p = type ? this.props(type) : null;
       const r = Math.max(0.05, c.r || (p ? p.radiusUm : 5));
@@ -210,7 +220,8 @@ export class World {
         if (this.brownian) {
           const D = PH.brownianD(r, F.eta, F.temp);
           if (D > 0.02) {
-            const sd = PH.rmsDisplacement(D, mdt);
+            // a cell held in a cluster diffuses as part of the cluster, not on its own
+            const sd = PH.rmsDisplacement(D, mdt) / Math.sqrt(1 + (c.bonded || 0) * 2);
             mx += (this.rng() * 2 - 1) * sd * 1.732;
             my += (this.rng() * 2 - 1) * sd * 1.732;
           }
@@ -249,7 +260,7 @@ export class World {
     // span 26 Pa for a red cell to 15 MPa for E. coli). Cells of an adhesive type that are
     // just touching are also pulled together, which is what makes epithelia form sheets.
     for (const c of this.cells) {
-      if (c.fixed || c.r < 0.3) continue;
+      if (c.fixed || c.grabbed || c.r < 0.3) continue;
       const ct = this.typeOf(c), cp = ct ? this.props(ct) : null;
       const reach = c.r * 2 + 4 + (cp && this.adhesionOn ? c.r * 0.6 : 0);
       this.query(c.x, c.y, reach, (o) => {
@@ -274,6 +285,8 @@ export class World {
         }
       });
     }
+    junctionMechanics(this, mdt);
+    wallMechanics(this);
   }
   adhesionStrengthOf(type) { return this.props(type).adhesion; }
   injuryNear(c) { for (const j of this.injuries) if (Math.hypot(c.x - j.x, c.y - j.y) < j.r) return 1; return 0; }
@@ -283,11 +296,13 @@ export class World {
     return { live, dead };
   }
   serialize() {
-    const keep = ['id', 'type', 'x', 'y', 'r0', 'angle', 'z', 'seed', 'health', 'alive', 'deadT', 'lysed', 'deathMode', 'atp', 'vm', 'nai', 'ki', 'cli', 'vol', 'sizeF', 'phase', 'phaseT', 'flags', 'resist', 'mutations', 'extraTargets', 'age', 'lifespanS', 'mass', 'dna', 'fixed', 'stains', 'gfp', 'infections', 'sickle', 'detached', 'beatPh'];
+    const keep = ['id', 'type', 'x', 'y', 'r0', 'angle', 'z', 'seed', 'health', 'alive', 'deadT', 'lysed', 'deathMode', 'atp', 'vm', 'nai', 'ki', 'cli', 'vol', 'sizeF', 'phase', 'phaseT', 'flags', 'resist', 'mutations', 'extraTargets', 'age', 'lifespanS', 'mass', 'dna', 'fixed', 'stains', 'gfp', 'infections', 'sickle', 'detached', 'beatPh', 'dye'];
     return {
       version: 1, time: this.time, size: this.size, nextId: this.nextId, mutationBoost: this.mutationBoost,
       env: this.env.serialize(), flow: this.flow, injuries: this.injuries, immune: this.immune,
       cells: this.cells.map((c) => { const o = {}; for (const k of keep) if (c[k] !== undefined) o[k] = c[k]; return o; }),
+      bonds: [...this.bonds.values()].flat().map((b) => ({ a: b.a, b: b.b, type: b.type, age: b.age, rest: b.rest, from: b.from, progress: b.progress })),
+      devices: this.devices, walls: this.walls,
     };
   }
   load(s) {
@@ -301,6 +316,14 @@ export class World {
       Object.assign(c, o); c.r = c.r0;
       this.cells.push(c); this.byId.set(c.id, c);
       this.nextId = Math.max(this.nextId, c.id + 1);
+    }
+    this.devices = s.devices || []; this.walls = s.walls || [];
+    for (const b of s.bonds || []) {
+      const A = this.byId.get(b.a), B = this.byId.get(b.b);
+      if (!A || !B) continue;
+      const k = b.a < b.b ? b.a + ':' + b.b : b.b + ':' + b.a;
+      const arr = this.bonds.get(k) || []; this.bonds.set(k, arr);
+      arr.push({ a: b.a, b: b.b, type: b.type, age: b.age, rest: b.rest, from: b.from, progress: b.progress || 0, strength: 0, maturity: 1, open: 1, tension: 0 });
     }
   }
 }

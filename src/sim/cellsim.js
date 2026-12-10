@@ -333,7 +333,8 @@ function randomWalk(c, rng, speed, persist, dt) {
 
 function behave(c, type, world, L, fx, dt, Tf) {
   const B = type.behaviors, P = type.phys, rng = world.rng;
-  const speed = (P.speed ? P.speed.value : 0) * Math.min(1.5, Tf) * (c.atp > 0.4 ? 1 : c.atp / 0.4);
+  // a cell held by junctions has to drag its partners: a mating pair or chain swims slowly
+  const speed = (P.speed ? P.speed.value : 0) * Math.min(1.5, Tf) * (c.atp > 0.4 ? 1 : c.atp / 0.4) / (1 + (c.bonded || 0) * 2);
   c.vx = 0; c.vy = 0;
   const canMove = !c.fixed && !c.fixedChem && fx.actin < 0.5;
   // immune: phagocytes
@@ -423,9 +424,35 @@ function behave(c, type, world, L, fx, dt, Tf) {
     c.phase2 += (act - c.phase2) * Math.min(1, dt / 20);
   }
   if (B.includes('cnidocyte') && L.chems && (L.chems.prey || 0) > 0 && c.phase2 < 1) c.phase2 = Math.min(1, c.phase2 + dt * 20);
+  // bioluminescence: needs O₂ and ATP; dinoflagellates flash when the medium is disturbed
+  // (shear), fireflies and bacteria glow steadily. Shown as a sustained glow.
+  if (B.includes('luminesce') && c.atp > 0.3) {
+    const trigger = type.kingdomName === 'protist' ? Math.min(1, (world.shearPa || 0) / 0.1) : 0.6;
+    c.lum = Math.max((c.lum || 0) * Math.exp(-dt / (type.kingdomName === 'protist' ? 0.4 : 4)), trigger * (c.atp > 0.4 ? 1 : 0));
+    c.glow = Math.max(c.glow, c.lum * 0.9);
+  }
+  // social amoeba cAMP relay: a starving cell releases a cAMP pulse and chases the gradient
+  if (B.includes('cAMP') && world.secrete) {
+    const starving = L.glucose < 0.3;
+    if (starving && c.atp > 0.3) {
+      c.campT = (c.campT || rng() * 360) + dt;
+      if (c.campT > 360) { c.campT = 0; world.secrete(c, 'camp', 2e-8, 30); c.glow = Math.max(c.glow, 0.5); }
+    }
+  }
+  // predatory bacteria home in on prey and burst it from inside
+  if (B.includes('predator') && canMove && c.atp > 0.3) {
+    const prey = nearestTarget(c, world, 120, (o) => { const ot = world.typeOf(o); return o.alive && ot && ot.kingdomName === 'bacteria' && ot.id !== type.id && (ot.gram === '-' || !ot.gram); });
+    if (prey) {
+      const d = Math.hypot(prey.x - c.x, prey.y - c.y);
+      if (d < c.r + prey.r + 0.5) { c.preyT = (c.preyT || 0) + dt; if (c.preyT > 3600) { c.preyT = 0; prey.hookDmg = (prey.hookDmg || 0) + 1; prey.hookWhy = 'Invaded and consumed from within by ' + type.name; c.mass += 0.4; } }
+      else { moveToward(c, prey.x, prey.y, speed, dt); }
+    } else randomWalk(c, rng, speed, 2, dt);
+  }
+  // cytoplasmic streaming: a visible internal churn in giant plant/algal and slime-mould cells
+  if (B.includes('streaming')) c.stream = (c.stream || 0) + dt * ((type.phys.extra?.streaming?.value || 5) / 10);
   if (c.glow > 0) c.glow = Math.max(0, c.glow - dt * (world.visualSlow ? 1.5 : 4));
   // Brownian motion for unattached small particles/cells (Stokes–Einstein)
-  if (!c.fixed && Math.abs(c.vx) + Math.abs(c.vy) === 0) {
+  if (!c.fixed && !c.bonded && Math.abs(c.vx) + Math.abs(c.vy) === 0) {
     const Dm = KT / (6 * Math.PI * 1e-3 * Math.max(c.r, 0.02) * 1e-6) * 1e12; // µm²/s
     const s = Math.sqrt(2 * Dm * dt);
     c.x += s * rng.normal(); c.y += s * rng.normal();

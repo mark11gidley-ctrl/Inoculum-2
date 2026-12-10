@@ -77,6 +77,7 @@ export function refreshInspector(force = false) {
     h('button', { class: 'btn sm', onclick: () => app.emit('encyclopedia', { kind: 'cell', id: t.id }) }, '📖 Encyclopedia'),
     h('button', { class: 'btn sm', onclick: () => app.emit('focusSelected') }, '🎯 Focus'),
     h('button', { class: 'btn sm danger', onclick: () => { app.world.remove(c); app.selectedId = null; refreshInspector(true); } }, '🗑 Remove')));
+  app.emit('inspectorRender', { root, cell: c, type: t });
 }
 
 function worldSummary() {
@@ -100,4 +101,5 @@ function worldSummary() {
   root.append(h('div', { class: 'sec' }, 'Populations'), kv(Object.entries(live).sort((a, b) => b[1] - a[1]).slice(0, 14).map(([k, v]) => [app.reg.cell(k)?.name || k, `${v}${dead[k] ? ' (+' + dead[k] + ' dead)' : ''}`, null])));
   if (w.capHit) root.append(h('div', { class: 'chip bad' }, `Render cap of ${w.maxCells} cells reached — further divisions are not shown (real cultures reach ~10⁹ cells/mL).`));
   root.append(h('div', { class: 'fact' }, 'Click a cell to inspect it. Pick a cell type on the left and click (or drag) into the dish to add it. Scroll to zoom, drag to pan.'));
+  app.emit('inspectorRender', { root, cell: null });
 }

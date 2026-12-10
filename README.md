@@ -44,8 +44,10 @@ It prints every check with the simulated value and exits non-zero if any fails.
 
 | | Count | Notes |
 |---|---|---|
-| Cell types | 352 | 142 human (incl. 7 immortal cell lines), 20 other mammals, 10 birds, 10 reptiles, 7 amphibians, 20 fish, 41 plant, 20 invertebrates, 82 microbes — 39 bacteria, 3 archaea, 8 fungi, 13 protists, 19 viruses |
-| Chemicals | 114 | ions, buffers, nutrients, hormones, neurotransmitters, plant hormones, inhibitors, lab reagents, stains |
+| Cell types | 411 | 165 human (incl. immortal cell lines), 23 other mammals, 10 birds, 10 reptiles, 7 amphibians, 21 fish, 45 plant & algae, 26 invertebrates, 82 microbes — bacteria, archaea, fungi, protists, slime moulds, 22 viruses |
+| Sandbox tools | 17 | grab, pin, microneedle, cut, tension tweezers, build-junction, dye injector, heating/cryo probe, electrode, micro-pump, feeder, oxygen line, wall, wound, eraser |
+| Cell–cell junctions | 11 | adherens, desmosome, tight, gap, plasmodesmata, chemical synapse, immune synapse, platelet bridge, rouleaux, shared wall (chains), conjugation pilus |
+| Chemicals | 123 | ions, buffers, nutrients, hormones, neurotransmitters, plant hormones, inhibitors, lab reagents, stains, junction & signalling reagents |
 | Diseases | 71 | genetic, infectious, cancer, metabolic, immune, neurological, blood and heart, plant and fish |
 | Medicines | 78 | with target, mechanism, pharmacokinetics, side effects and resistance |
 | Laboratory instruments | 33 | microscopes (bright-field to confocal, super-resolution and EM), FRAP, microinjection, electroporation, cryostorage, centrifuge, haemocytometer, patch clamp, microelectrode array, gels, PCR and qPCR, Sanger sequencing, chromatography, mass spectrometry, ELISA, blots, MIC panels, blood films, Ames test, plates, autoclave |
@@ -57,9 +59,9 @@ It prints every check with the simulated value and exits non-zero if any fails.
 | Immunology models | 5 | infection timeline, clonal selection, affinity maturation, vaccination, tolerance |
 | Whole systems | 6 | glucose–insulin, immunity, clotting, neuromuscular junction, plant water, fish osmoregulation |
 | Patient cases | 14 | Doctor Mode: order tests, diagnose, prescribe, see the outcome |
-| Presets | 34 | ready-made scenes |
+| Presets | 44 | ready-made scenes, incl. 10 that showcase cell connections and the probes |
 | Challenges / quizzes / achievements | 155 / 82 / 34 | with XP and 15 skill trees |
-| Accuracy checks | 171 | run from the interface or `npm test` |
+| Accuracy checks | 180 | run from the interface or `npm test` |
 
 ### Physics
 
@@ -79,12 +81,46 @@ The simulation runs real fluid mechanics rather than tuned motion.
 
 Thirty-four of the accuracy checks cover this layer specifically.
 
+### Cell connections
+
+Cells that touch do not just jostle — the right pairs build real, persistent junctions, and each one
+is a bond with a strength in piconewtons that the right insult can break. Nothing is scripted: the
+connection forms because the two cells are compatible and in contact, and breaks because of what
+happens to it.
+
+- **Cadherin junctions** (adherens, desmosomes, tight junctions) zip epithelia into sheets. They are
+  homophilic — E-cadherin binds E, N binds N, so mixed cell types sort themselves out — and they need
+  extracellular calcium, so flooding EDTA or EGTA opens a monolayer within minutes (the calcium switch)
+  and adding calcium back reseals it. Mature desmosomes become calcium-independent.
+- **Gap junctions and plasmodesmata** join two cytoplasms: small molecules, injected tracer dye, ATP
+  and calcium waves pass through, and an action potential crosses straight over — which is why a sheet
+  of cardiomyocytes entrains into one beat. Acid or a blocker (carbenoxolone, heptanol) closes them.
+- **Chemical and immune synapses** are one-way: an excitable cell drives the next across a synapse, and
+  a killer T or NK cell grips an infected or MHC-low target while it delivers perforin.
+- **Microbes** show it too: streptococci stay joined in chains and staphylococci in clusters because
+  they do not finish separating, and a plasmid donor reaches out with a pilus and conjugates a copy of
+  its resistance genes — but only the acquired, plasmid-borne ones — into a neighbour.
+- **Platelets** bridge through fibrinogen once activated, and red cells stack into rouleaux in still plasma.
+
+Eleven junction types, drawn live over the dish (toggle with **J** or the 🔗 button), and built, cut,
+pulled on or dye-traced by hand with the **Sandbox** tools. Twelve accuracy checks cover this layer.
+
+### Sandbox tools
+
+The **🛠 Sandbox** palette tab is the hand in the dish, organised into handling, junctions, probes and
+environment. Grab and move a cell (its junctions stretch and tear), pin it, puncture it with a
+microneedle, cut its junctions or pull on it with a known force and see which bonds give way; build a
+junction between two cells (or be told why they cannot) and inject tracer dye to map gap-junction
+coupling; drop a heating or cryo probe, a stimulating electrode, a micro-pump, a nutrient feeder or an
+oxygen line; and draw barrier walls, wound the tissue or erase a probe.
+
 ---
 
 ## Using it
 
-- **Left panel** — palette: cells, chemicals, diseases, medicines, tools, skills. Click an item to
-  use it, double-click for its full card with sources.
+- **Left panel** — palette: cells, chemicals, diseases, medicines, sandbox tools, benches, skills.
+  A row of group-filter chips narrows the 400-plus cells fast. Click an item to use it, double-click
+  for its full card with sources.
 - **Centre** — the dish, about 2 mm across. Scroll to zoom from the whole dish down inside a single
   cell; drag to pan. The scale bar is always correct.
 - **Right panel** — progress, environment sliders, active diseases and drugs, the inspector for the
