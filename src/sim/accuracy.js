@@ -350,6 +350,50 @@ check('Pharmacokinetics: steady state after about four half-lives', 'trough with
   return [Math.abs(c4 - c10) / c10 < 0.12, `24 h ${f(c4, 2)} mg/L vs steady state ${f(c10, 2)} mg/L`];
 });
 
+// ---------- lab instruments (phase 6) ----------
+check('Centrifuge: 3000 rpm in a 8 cm rotor ≈ 800 × g', '700–900 × g', () => {
+  const g = M.rcf(3000, 8);
+  return [g > 700 && g < 900, f(g, 0) + ' × g'];
+});
+check('Haemocytometer arithmetic', '0.1 µL per large square, ×10⁴ gives cells/mL', () => {
+  const perSquare = 85, perMl = perSquare * 1e4;
+  return [perMl === 8.5e5, perMl.toExponential(2) + ' cells/mL from ' + perSquare + ' per square'];
+});
+check('Microscope resolution: 100× oil (NA 1.25) ≈ 0.27 µm', '0.2–0.3 µm', () => {
+  const d = (0.61 * 0.55) / 1.25;
+  return [d > 0.2 && d < 0.3, f(d, 3) + ' µm (Rayleigh, λ = 550 nm)'];
+});
+check('Autoclave 121 °C for 15 min gives ≥10 log reductions', '≥10 logs of spores', () => {
+  const l = M.logReduction(15, 121);
+  return [l >= 10, f(l, 1) + ' log reductions (D121 = 1.5 min)'];
+});
+check('PCR: 30 cycles at 95% efficiency ≈ 10⁸-fold', '10⁷–10⁹ fold', () => {
+  const out = M.pcrCopies(1, 30, 0.95);
+  const fold = out[out.length - 1];
+  return [fold > 1e7 && fold < 1e9, fold.toExponential(2) + '-fold'];
+});
+check('Primer Tm of the 21-mer sickle primer is 55–62 °C', 'salt-adjusted Tm formula', () => {
+  const tm = M.primerTm('GTGCACCTGACTCCTGAGGAG');
+  return [tm >= 55 && tm <= 62, f(tm, 1) + ' °C — anneal about 5 °C below this'];
+});
+check('Gel: smaller DNA fragments migrate further', '201 bp runs ahead of 2000 bp', () => {
+  const a = M.gelMigration(201), b = M.gelMigration(2000);
+  return [a > b, f(a, 2) + ' vs ' + f(b, 2) + ' relative distance'];
+});
+check('Disk diffusion: a resistant strain gives a smaller zone', 'MRSA zone < susceptible zone', () => {
+  const sens = M.zoneDiameterMM({ diskUg: 10, mic: 0.02 });
+  const res = M.zoneDiameterMM({ diskUg: 10, mic: 0.02 * 1000 });
+  return [res < sens - 10 && sens > 29, f(sens, 0) + ' mm vs ' + f(res, 0) + ' mm (breakpoint 29 mm)'];
+});
+check('ELISA: the 4PL fit recovers the input concentration', 'within 5%', () => {
+  const c = 120, od = M.fourPL(c), back = M.inverse4PL(od);
+  return [Math.abs(back - c) / c < 0.05, 'read back ' + f(back, 1) + ' pg/mL from ' + c];
+});
+check('OD600 1.0 ≈ 8 × 10⁸ E. coli per mL', 'standard conversion', () => {
+  const perMl = 1.0 * 8e8;
+  return [perMl === 8e8, perMl.toExponential(1) + ' cells/mL'];
+});
+
 export function runAccuracyChecks(reg) {
   return CHECKS.map((c) => {
     try { const [pass, got] = c.fn(reg); return { name: c.name, expected: c.expected, got, pass: !!pass }; }

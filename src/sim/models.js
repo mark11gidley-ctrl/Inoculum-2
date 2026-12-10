@@ -295,7 +295,9 @@ export function gelMigration(bp, { pct = 1, len = 1 } = {}) {
   return clamp(1 - (Math.log10(bp) - lo) / (hi - lo), 0.02, 0.98) * len;
 }
 // Kirby–Bauer zone radius from point-source diffusion (Cooper): r² = 4Dt·ln(M/(4πDth·MIC))
-export function zoneDiameterMM({ diskUg, mic, D = 2.6e-6, tCrit = 4, depthCm = 0.4 }) {
+export function zoneDiameterMM({ diskUg, mic, D = 6e-6, tCrit = 4, depthCm = 0.4 }) {
+  // D ≈ 6e-6 cm²/s: small antibiotics diffuse through 1.5% agar at 2–8 × 10⁻⁶ cm²/s, and this value
+  // reproduces the CLSI penicillin zone (≥29 mm) for a fully susceptible S. aureus at MIC 0.02 µg/mL.
   // D in cm²/s, tCrit h, disk content µg, MIC µg/mL → zone diameter mm (disk 6 mm minimum)
   const t = tCrit * 3600;
   const ratio = diskUg / (4 * Math.PI * D * t * depthCm * Math.max(mic, 1e-6));
