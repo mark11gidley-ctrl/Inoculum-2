@@ -1,6 +1,7 @@
 // Per-cell physiology: osmosis, ions & membrane potential, ATP, health, cycle/growth, behaviours.
 import { boyleVantHoff, ghk, michaelisMenten, monod, ctmi, clamp, tempActivity } from './models.js';
 import { chemEffects, blankEffects, hasTarget } from './pharm.js';
+import { GLUCOSE_PER_CELL_MOL_S as PH_GLUCOSE_MOL_S } from './physics.js';
 
 const UNIT_S = { s: 1, min: 60, h: 3600, hours: 3600, days: 86400, day: 86400, years: 31557600, 'day in blood': 86400 };
 export const toSeconds = (v) => (v ? v.value * (UNIT_S[v.unit] || 86400) : Infinity);
@@ -64,6 +65,23 @@ export function updateCell(c, type, world, dt) {
   c.local = L;
   const fx = chemEffects(c, type, L, reg, blankEffects());
   c.fx = fx;
+  // Cells take drugs and chemicals OUT of the medium as they bind and metabolise them.
+  // Passive uptake is reversible and removes nothing, so what counts is clearance: a
+  // typical hepatocyte's intrinsic clearance is about 10 µL/min per million cells
+  // (Goodman & Gilman; standard in-vitro CLint), i.e. 1.7e-16 L/s each, and other cells
+  // internalise roughly a tenth of that. A dense clump therefore sits in its own shadow,
+  // and in a thin film the medium is stripped in hours rather than never.
+  if (L.chems && c.alive && world.env.gluOn !== undefined) {
+    const litres = (world.env.dx ** 2) * world.env.depthUm * 1e-15;
+    const area = (c.r || 7) ** 2 / 49;
+    const metab = (type.targets || []).includes('CYP450') ? 12 : 1;
+    const k = (1.4e-17 / litres) * area * metab;
+    for (const id in L.chems) {
+      if (id === 'lactate' || id === 'autoinducer' || id === 'damp' || id === 'fmlp') continue;
+      const took = Math.min(0.5, k * dt);
+      if (took > 1e-4) world.env.consumeChem(id, c.x, c.y, L.chems[id] * took);
+    }
+  }
   if (type.kingdomName === 'virus' || type.behaviors.includes('parasite')) { world.infection.particle(c, type, L, fx, dt); return; }
   if (world.cellHooks) for (const h of world.cellHooks) h(c, type, L, fx, dt, world);
   const kd = type.kingdomName;
@@ -105,6 +123,26 @@ export function updateCell(c, type, world, dt) {
       const glyShare = P.mito && fx.ox > 0 ? 1 : 4; // 36 ATP per glucose aerobically vs 2
       const eat = glyShare * (P.o2Use ?? 1) * ((c.r || 5) / 7) ** 2 * (c.spore ? 0.05 : 1);
       world.env.consumeGlucose(c.x, c.y, eat * world.env.gluPerCell * dt);
+      // What glycolysis leaves behind. Every glucose fermented gives two lactate, and
+      // lactate carries a proton out with it (MCT1 is a symporter), so a crowded or
+      // hypoxic patch acidifies its own medium — the reason culture medium turns yellow
+      // and the reason a tumour core sits around pH 6.7 (Guyton & Hall; Robbins).
+      // The lactate shuttle: a cell with working mitochondria burns lactate in preference
+      // to making more of it when sugar is short. Heart muscle, neurons and many tumour
+      // cells live on what their neighbours ferment (Guyton & Hall; Brooks' shuttle).
+      let fed = 0;
+      if (P.mito && fx.ox > 0 && L.chems && (L.chems.lactate || 0) > 1e-3 && L.glucose < 3) {
+        const want = 2 * PH_GLUCOSE_MOL_S * (P.o2Use ?? 1) * ((c.r || 5) / 7) ** 2 * dt;
+        const litres = (world.env.dx ** 2) * world.env.depthUm * 1e-15;
+        fed = world.env.consumeChem('lactate', c.x, c.y, want / litres);
+        if (fed > 0) { c.atp = Math.min(1.15, c.atp + 0.02 * dt / (P.atpTau ?? 90) * 60); c.flags.lactateFed = true; }
+      } else c.flags.lactateFed = false;
+      const ferment = fed > 0 ? 0 : glyShare === 4 ? 1 : 0.15; // Warburg: even aerobic cells leak some
+      if (ferment > 0 && world.secrete) {
+        const molesPerS = 2 * PH_GLUCOSE_MOL_S * ferment * (P.o2Use ?? 1) * ((c.r || 5) / 7) ** 2;
+        const litres = (world.env.dx ** 2) * world.env.depthUm * 1e-15;
+        world.secrete(c, 'lactate', (molesPerS / litres) * dt, world.env.dx);
+      }
     }
   }
   const atpF = clamp(c.atp / 0.6, 0, 1);

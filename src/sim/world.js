@@ -38,7 +38,7 @@ export class World {
     // physics: real fluid mechanics. gravity 0 = horizontal dish seen from above (the default),
     // 1 = one g pulling down the screen, higher values model a centrifuge.
     this.physicsOn = true; this.interactionsOn = true;
-    this.interStats = { presented: 0, helped: 0, recruited: 0, inhibited: 0, quorum: 0 };
+    this.interStats = { presented: 0, helped: 0, recruited: 0, inhibited: 0, quorum: 0, anoikis: 0, opsonised: 0, degraded: 0 };
     this.gravityG = 0; this.brownian = true; this.adhesionOn = true;
     this.propsCache = new Map();
     this.shearPa = 0; this.lastDetach = 0;

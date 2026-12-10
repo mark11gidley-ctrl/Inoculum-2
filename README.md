@@ -59,7 +59,7 @@ It prints every check with the simulated value and exits non-zero if any fails.
 | Patient cases | 14 | Doctor Mode: order tests, diagnose, prescribe, see the outcome |
 | Presets | 34 | ready-made scenes |
 | Challenges / quizzes / achievements | 155 / 82 / 34 | with XP and 15 skill trees |
-| Accuracy checks | 165 | run from the interface or `npm test` |
+| Accuracy checks | 171 | run from the interface or `npm test` |
 
 ### Physics
 
@@ -71,6 +71,7 @@ The simulation runs real fluid mechanics rather than tuned motion.
 - **Gravity** is off by default (a dish seen from above). Turn it up and cells settle at `2Δρgr²/9η`: red cells at about 8 mm/h — the erythrocyte sedimentation rate — and adipocytes float.
 - **Flow** uses the Hagen–Poiseuille profile, with wall shear stress `2η·vmax/R` and Goldman's `32r²τ` force on adherent cells, checked against measured bond rupture forces (selectin 60 pN, integrin 90 pN).
 - **Cell–cell interactions** are signal- and contact-driven, never scripted: necrotic cells (not apoptotic ones) release damage signals, bacteria shed formyl peptides, macrophages answer with CXCL8, and phagocytes climb whichever gradient is steepest. Antigen presentation and T-cell help require actual contact. Crowded cells stop dividing at the restriction point and start again when the crowd thins, while cancer cells ignore it. Bacteria count themselves with an autoinducer and switch on biofilm behaviour past 5 nM.
+- **Cells and their surroundings**: fermenting cells pour lactate into the medium and acidify it, cells with mitochondria burn that lactate when sugar is short, drugs are cleared from the medium at measured intrinsic-clearance rates, β-lactamase producers destroy the drug and save the susceptible cells beside them, plasma cells coat nearby microbes with antibody, and an anchorage-dependent cell adrift with nothing to hold dies of anoikis.
 - **Oxygen and glucose fields** are consumed where the cells actually sit, so a dense colony digs its own hypoxic, sugar-starved core and the cells there switch to glycolysis.
 - **Contact mechanics** weights overlap resolution by stiffness, from a red cell at 26 Pa to *E. coli* at 15 MPa, and adhesive cell types pull themselves into sheets.
 - **Oxygen is a diffusing field**, not a global number: cells consume 5 × 10⁻¹⁷ mol/s each and oxygen returns from the surface at `2D/L²` for the fill depth. Pack the dish and the middle goes hypoxic on its own.

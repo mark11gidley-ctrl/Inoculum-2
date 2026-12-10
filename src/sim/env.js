@@ -141,6 +141,19 @@ export class Env {
     }
     this.dirtyPH = true;
   }
+  // Take a substance out of the medium at a point — what a cell does when it absorbs,
+  // binds or metabolises something. Returns how much was actually there to take (M).
+  consumeChem(id, x, y, molar) {
+    const g = this.grids.get(id);
+    if (!g || molar <= 0) return 0;
+    const n = this.n;
+    const i = clamp(Math.floor(x / this.dx), 0, n - 1), j = clamp(Math.floor(y / this.dx), 0, n - 1);
+    const k = j * n + i;
+    const took = Math.min(g[k], molar);
+    g[k] -= took;
+    if (id === 'lactate' || this.chemLookup(id)?.acid) this.dirtyPH = true;
+    return took;
+  }
   clearChem(id) { if (id) this.grids.delete(id); else this.grids.clear(); this.dirtyPH = true; }
   sample(id, x, y) {
     const g = this.grids.get(id);

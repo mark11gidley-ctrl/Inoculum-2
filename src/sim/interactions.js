@@ -5,6 +5,7 @@
 // (contact inhibition, paracrine signalling, juxtacrine Notch), Murray's Medical
 // Microbiology and Miller & Bassler 2001 (quorum sensing), Robbins (wound signalling).
 import { chemotacticDrift } from './physics.js';
+import { kill } from './cellsim.js';
 
 // Chemoattractant gradients a cell can climb. Each is a plain diffusing field in the
 // environment, secreted by cells and cleared by diffusion — not a magic "go here" flag.
@@ -61,6 +62,7 @@ export function stepInteractions(world, dt) {
   const env = world.env;
   const stats = world.interStats;
   stats.presented = 0; stats.helped = 0; stats.recruited = 0; stats.inhibited = 0; stats.quorum = 0;
+  stats.anoikis = 0; stats.opsonised = 0; stats.degraded = 0;
 
   for (const c of world.cells) {
     const type = world.typeOf(c);
@@ -152,16 +154,72 @@ export function stepInteractions(world, dt) {
     // An adherent cell surrounded on all sides stops dividing; remove its neighbours and
     // it starts again. Cancer cells ignore this, which is exactly how they pile up.
     // Any cell that still runs a cycle and is not free-floating answers to crowding.
+    let n = 0;
+    const reach = (c.r || 6) * 2.2;
+    world.query(c.x, c.y, reach, (o) => { if (o !== c && o.alive && Math.hypot(o.x - c.x, o.y - c.y) <= reach) n++; });
+    c.neighbours = n;
     if (type.phys?.cycle && kd !== 'virus' && !B.includes('float')) {
-      let n = 0;
-      const reach = (c.r || 6) * 2.2;
-      world.query(c.x, c.y, reach, (o) => { if (o !== c && o.alive && Math.hypot(o.x - c.x, o.y - c.y) <= reach) n++; });
-      c.neighbours = n;
       const crowded = n >= CONTACT_INHIBIT_N && !c.flags.cancer && !c.flags.contactLost;
       c.flags.contactInhibited = crowded;
       if (crowded) stats.inhibited++;
     }
+
+    // ---- 7. anchorage dependence --------------------------------------------------
+    // A normal adherent cell that touches neither a surface nor another cell kills
+    // itself: anoikis, the reason a detached epithelial cell does not survive in the
+    // bloodstream and the reason losing it is a step towards metastasis (Robbins).
+    if (ANCHORED.has(type.cat) && !c.flags.cancer && kd !== 'virus' && !B.includes('float')) {
+      // Attached means held by the dish floor or by a neighbour. A cell torn off by flow
+      // and carried away in the medium has neither.
+      const adrift = c.detached && (c.neighbours || 0) === 0;
+      if (adrift) {
+        c.anoikisT = (c.anoikisT || 0) + dt;
+        if (c.anoikisT > 6 * 3600) { kill(c, 'apoptosis', world, 'Anoikis: an anchorage-dependent cell lost its grip'); stats.anoikis++; }
+      } else c.anoikisT = 0;
+    }
+
+    // ---- 8. antibody from plasma and activated B cells ------------------------------
+    // Antibody is secreted, diffuses, and coats whatever it meets. An opsonised microbe
+    // is eaten several times faster — the step that makes the second exposure to a
+    // pathogen so much quicker than the first (Janeway).
+    if (type.id === 'plasmaCell' || (type.id === 'bcell' && c.flags.activated)) {
+      world.query(c.x, c.y, 120, (o) => {
+        if (o === c || !o.alive) return;
+        const ot = world.typeOf(o);
+        if (!ot || !KINGDOM_MICROBE.has(ot.kingdomName)) return;
+        if (Math.hypot(o.x - c.x, o.y - c.y) > 120) return;
+        if (!o.flags.opsonized) { o.flags.opsonized = true; stats.opsonised++; }
+      });
+    }
+
+    // ---- 9. β-lactamase: resistance that protects the neighbours --------------------
+    // A resistant bacterium does not just survive the drug, it destroys it, and the
+    // susceptible cells around it live too. This is why satellite colonies grow around
+    // a resistant one on an ampicillin plate (Murray, Medical Microbiology).
+    const betaRes = c.resist?.betaLactam || type.resist?.betaLactam || 1;
+    if (kd === 'bacteria' && betaRes >= 50 && env.grids.size) {
+      const litres = (env.dx ** 2) * env.depthUm * 1e-15;
+      const perS = 5e-18 / litres; // ≈1.4 nM/s per cell in a 2 mm dish, far more in a film
+      for (const id of betaLactams(world.reg)) {
+        if (env.sample(id, c.x, c.y) > 1e-12) { env.consumeChem(id, c.x, c.y, perS * dt); stats.degraded++; }
+      }
+    }
   }
+}
+
+// Cell categories that must stay anchored to live. Blood and immune cells are built to
+// travel and are not on this list.
+const ANCHORED = new Set(['Epithelial', 'Skin & epithelia', 'Skin', 'Connective', 'Connective & bone', 'Digestive', 'Respiratory', 'Lung', 'Kidney', 'Excretory', 'Secretory', 'Endocrine', 'Metabolic', 'Vascular']);
+// Which substances in the library are β-lactams, worked out once from their own effect
+// classes rather than from a hand-written list.
+let BETA_CACHE = null;
+function betaLactams(reg) {
+  if (BETA_CACHE) return BETA_CACHE;
+  const ids = [];
+  for (const m of [...(reg.meds || []), ...(reg.chems || [])]) {
+    if ((m.effects || []).some((e) => e.cls === 'betaLactam')) ids.push(m.id);
+  }
+  return (BETA_CACHE = ids);
 }
 
 // Divisions are blocked by crowding unless the cell has lost contact inhibition.

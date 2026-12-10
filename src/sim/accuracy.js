@@ -908,6 +908,72 @@ check('Diffusion with destruction keeps a gradient instead of washing flat', 'de
   return [ratio > 1.6 && ratio < 12, f(ratio, 1) + '× drop over one decay length'];
 });
 
+
+// ---------- cells and their surroundings ----------
+check('A dense culture acidifies its own medium', 'lactate builds up, pH falls below 7.2', (reg) => {
+  const w = new World(reg, { seed: 14, size: 400 });
+  w.env.setDepth(150);
+  for (let i = 0; i < 250; i++) { const a = w.rng() * 6.283, r = 70 * Math.sqrt(w.rng()); w.spawn('hela', 200 + Math.cos(a) * r, 200 + Math.sin(a) * r); }
+  const before = w.env.local(200, 200).pH;
+  for (let i = 0; i < 600; i++) w.step(5);
+  const lac = w.env.max('lactate'), after = w.env.local(200, 200).pH;
+  return [lac > 5e-3 && after < 7.2 && before > 7.3, f(lac * 1000, 1) + ' mM lactate, pH ' + f(before, 2) + ' → ' + f(after, 2)];
+});
+check('Cells with mitochondria live off their neighbours\' lactate', 'the shuttle keeps lactate low when sugar is short', (reg) => {
+  const w = new World(reg, { seed: 15, size: 400 });
+  w.env.setDepth(150); w.env.glucose = 1;
+  for (let i = 0; i < 60; i++) w.spawn('hela', 150 + (w.rng() - 0.5) * 60, 200 + (w.rng() - 0.5) * 60);
+  for (let i = 0; i < 60; i++) w.spawn('cardiomyocyte', 250 + (w.rng() - 0.5) * 60, 200 + (w.rng() - 0.5) * 60);
+  for (let i = 0; i < 500; i++) w.step(5);
+  const fed = w.cells.filter((c) => c.flags.lactateFed).length;
+  return [fed > 10 && w.env.max('lactate') < 1e-2, fed + ' cells burning lactate, ' + f(w.env.max('lactate') * 1000, 2) + ' mM left'];
+});
+check('A β-lactamase producer protects the susceptible cells beside it', 'satellite growth on an ampicillin plate', (reg) => {
+  const run = (withRes) => {
+    const w = new World(reg, { seed: 20, size: 300 });
+    w.env.setDepth(200);
+    for (let i = 0; i < 40; i++) w.spawn('staph', 150 + (w.rng() - 0.5) * 80, 150 + (w.rng() - 0.5) * 80);
+    if (withRes) for (let i = 0; i < 40; i++) w.spawn('mrsa', 150 + (w.rng() - 0.5) * 80, 150 + (w.rng() - 0.5) * 80);
+    w.env.add('penicillin', 'uniform', { conc: 3e-5 });
+    for (let i = 0; i < 720; i++) w.step(5);
+    return w.cells.filter((c) => c.type === 'staph' && c.alive).length;
+  };
+  const alone = run(false), beside = run(true);
+  return [alone === 0 && beside > 20, alone + ' survive alone, ' + beside + ' survive beside MRSA'];
+});
+check('A lone detached epithelial cell dies of anoikis', 'a detached clump survives', (reg) => {
+  const w = new World(reg, { seed: 23, size: 2000 });
+  const singles = [], clump = [];
+  for (let i = 0; i < 10; i++) { const c = w.spawn('enterocyte', 200 + i * 180, 1000); c.detached = true; singles.push(c); }
+  for (let i = 0; i < 6; i++) { const c = w.spawn('enterocyte', 1000 + (w.rng() - 0.5) * 20, 400 + (w.rng() - 0.5) * 20); c.detached = true; clump.push(c); }
+  for (let i = 0; i < 1440; i++) w.step(20);
+  const dead = singles.filter((c) => /Anoikis/.test(c.deathWhy || '')).length, live = clump.filter((c) => c.alive).length;
+  return [dead >= 8 && live === 6, dead + ' of 10 singles lost, ' + live + ' of 6 in the clump alive'];
+});
+check('Plasma cells coat nearby microbes with antibody', 'opsonisation is local, not dish-wide', (reg) => {
+  const w = new World(reg, { seed: 22, size: 1200 });
+  for (let i = 0; i < 20; i++) { const c = w.spawn('staph', 200 + (w.rng() - 0.5) * 60, 200 + (w.rng() - 0.5) * 60); c.fixed = true; }
+  for (let i = 0; i < 20; i++) { const c = w.spawn('staph', 1000 + (w.rng() - 0.5) * 60, 1000 + (w.rng() - 0.5) * 60); c.fixed = true; }
+  const p = w.spawn('plasmaCell', 200, 200); p.fixed = true;
+  for (let i = 0; i < 30; i++) w.step(2);
+  const near = w.cells.filter((c) => c.type === 'staph' && c.flags.opsonized && Math.hypot(c.x - 200, c.y - 200) < 200).length;
+  const far = w.cells.filter((c) => c.type === 'staph' && c.flags.opsonized && Math.hypot(c.x - 200, c.y - 200) > 400).length;
+  return [near >= 15 && far === 0, near + ' coated nearby, ' + far + ' coated across the dish'];
+});
+check('Cells clear a drug from the medium around them', 'liver cells faster than fibroblasts (CLint)', (reg) => {
+  const run = (id) => {
+    const w = new World(reg, { seed: 24, size: 300 });
+    w.env.setDepth(100);
+    if (id) for (let i = 0; i < 200; i++) w.spawn(id, 150 + (w.rng() - 0.5) * 120, 150 + (w.rng() - 0.5) * 120);
+    w.env.add('paracetamol', 'uniform', { conc: 1e-4 });
+    for (let i = 0; i < 2160; i++) w.step(10);
+    return w.env.sample('paracetamol', 150, 150);
+  };
+  const liver = run('hepatocyte'), fibro = run('fibroblast'), empty = run(null);
+  const pull = (1 - liver / empty) * 100;
+  return [liver < fibro && fibro < empty && pull > 1, 'hepatocytes took ' + f(pull, 1) + '% of the drug in 6 h, more than fibroblasts (' + f((1 - fibro / empty) * 100, 1) + '%)'];
+});
+
 export function runAccuracyChecks(reg) {
   return CHECKS.map((c) => {
     try { const [pass, got] = c.fn(reg); return { name: c.name, expected: c.expected, got, pass: !!pass }; }

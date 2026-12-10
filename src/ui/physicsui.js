@@ -79,6 +79,12 @@ function benchDish(app) {
       row('B cells licensed', String(S.helped), 'help given by activated CD4 cells'),
       row('Damage signal peak', app.world.env.max('damp').toExponential(2) + ' M', 'released by necrosis, never by apoptosis'),
       row('Bacterial fMLP peak', app.world.env.max('fmlp').toExponential(2) + ' M', 'what the neutrophils are smelling'),
+      row('Microbes coated with antibody', String(S.opsonised), 'opsonised by plasma cells nearby — eaten three times faster'),
+      row('Cells lost to anoikis', String(S.anoikis), 'anchorage-dependent cells adrift with nothing to hold'),
+      row('Lactate in the medium', (hyp.max('lactate') * 1000).toFixed(2) + ' mM', 'fermentation waste; it carries a proton out with it'),
+      row('Local pH where you are looking', f(hyp.local(app.world.size / 2, app.world.size / 2).pH, 2), 'spent medium turns acid, as the colour of phenol red shows'),
+      row('Cells living off lactate', String(app.world.cells.filter((c) => c.flags.lactateFed).length), 'the lactate shuttle: neighbours ferment, these oxidise'),
+      row('Drug being destroyed locally', String(S.degraded), 'β-lactamase producers protecting the cells around them'),
     ]));
   };
   pick.onchange = draw;
