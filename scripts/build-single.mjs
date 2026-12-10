@@ -1,5 +1,6 @@
 // Builds dist/cell-sandbox.html: one self-contained file that runs by double-click, no server.
-// Bundles every module with esbuild and inlines the CSS and the bundle into index.html.
+// Bundles every module with esbuild and inlines the CSS and the bundle into the page.
+// dev.html is the source template (Vite's dev entry); the build writes the standalone page.
 import { build } from 'esbuild';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import path from 'node:path';
@@ -15,13 +16,13 @@ const result = await build({
 });
 const js = result.outputFiles[0].text;
 const css = await readFile(p('src/styles.css'), 'utf8');
-let html = await readFile(p('index.html'), 'utf8');
+let html = await readFile(p('dev.html'), 'utf8');
 
 html = html
   .replace(/<link[^>]+styles\.css[^>]*>/, `<style>\n${css}\n</style>`)
   .replace(/<script[^>]+src="[^"]*main\.js"[^>]*><\/script>/, `<script>\n${js}\n</script>`);
 
-if (html.includes('main.js')) throw new Error('index.html still references main.js — the inline replacement did not match');
+if (html.includes('main.js')) throw new Error('dev.html still references main.js — the inline replacement did not match');
 
 await mkdir(p('dist'), { recursive: true });
 await writeFile(p('dist/cell-sandbox.html'), html);
