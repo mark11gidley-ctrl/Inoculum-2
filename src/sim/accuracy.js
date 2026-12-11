@@ -1154,6 +1154,69 @@ check('A diffusing, degraded signal settles into a decaying spatial gradient', '
   return [mono && fall > 1.4 && fall < 25, `${cs.map((c) => c.toExponential(1)).join(' > ')} M`];
 });
 
+// ---------- data integrity across the whole catalogue ----------
+check('Every cell type has a usable temperature range', 'all phys.temp are {opt, max} objects', (reg) => {
+  const bad = reg.cells.filter((c) => { const t = c.phys.temp; return !t || typeof t !== 'object' || !isFinite(t.opt) || !isFinite(t.max); }).map((c) => c.id);
+  return [bad.length === 0, bad.length ? bad.slice(0, 5).join(', ') : reg.cells.length + ' types'];
+});
+check('Every virus names host cell types that exist', 'no dangling host ids', (reg) => {
+  const ids = new Set(reg.cells.map((c) => c.id)), bad = [];
+  for (const c of reg.cells) for (const h of (c.phys.infect && c.phys.infect.host) || []) if (!ids.has(h)) bad.push(c.id + ' → ' + h);
+  return [bad.length === 0, bad.length ? bad.slice(0, 5).join(', ') : 'all hosts resolve'];
+});
+check('Every cell type stays on the dish for 20 s', 'no NaN positions or radii', (reg) => {
+  const bad = [];
+  for (const t of reg.cells) {
+    const w = sim(reg, (w) => { w.spawn(t.id, 800, 800); w.spawn(t.id, 806, 800); }, 20);
+    if (w.cells.some((c) => !isFinite(c.x) || !isFinite(c.y) || !isFinite(c.r))) bad.push(t.id);
+  }
+  return [bad.length === 0, bad.length ? bad.slice(0, 5).join(', ') : reg.cells.length + ' types stable'];
+});
+
+
+check('Every disease hook names cell types that exist', 'no dangling cell ids', (reg) => {
+  const ids = new Set(reg.cells.map((c) => c.id)), bad = [];
+  for (const d of reg.diseases) {
+    const src = [d.onApply, d.cellHook].filter(Boolean).map((f) => f.toString()).join('\n');
+    for (const mt of src.matchAll(/(?:forEachCell|ringSpawn|countCells)\(\s*\w+\s*,\s*'([^']+)'/g)) if (!ids.has(mt[1])) bad.push(d.id + ' → ' + mt[1]);
+  }
+  return [bad.length === 0, bad.length ? bad.slice(0, 5).join(', ') : reg.diseases.length + ' diseases'];
+});
+check('Every scenario sets up and runs without error', 'all scenarios step cleanly', (reg) => {
+  const bad = [];
+  for (const s of reg.scenarios) {
+    try {
+      const w = sim(reg, (w) => s.setup(w), 10);
+      if (w.cells.some((c) => !isFinite(c.x) || !isFinite(c.y))) bad.push(s.id + ' (NaN)');
+    } catch (e) { bad.push(s.id + ': ' + e.message); }
+  }
+  return [bad.length === 0, bad.length ? bad.slice(0, 4).join(', ') : reg.scenarios.length + ' scenarios'];
+});
+check('Every quiz question is well formed', 'four options, a valid answer index, an explanation', (reg) => {
+  const bad = reg.quizzes.filter((q) => !q.opts || q.opts.length < 2 || typeof q.a !== 'number' || q.a < 0 || q.a >= q.opts.length || !q.why).length;
+  return [bad === 0, bad ? bad + ' malformed' : reg.quizzes.length + ' questions'];
+});
+check('Every challenge has a runnable test', 'test is a function and is given a name and task', (reg) => {
+  const bad = reg.challenges.filter((c) => typeof c.test !== 'function' || !c.name || !c.task).length;
+  return [bad === 0, bad ? bad + ' malformed' : reg.challenges.length + ' challenges'];
+});
+check('Every medicine declares a target and a mechanism', 'and a dose-response effect unless it acts through another engine', (reg) => {
+  // Vaccines, gene therapy and genome editing act through the immune and genetics
+  // engines rather than the receptor/enzyme effects engine, so they carry no effects list.
+  const ENGINE_DRIVEN = new Set(['vaccine', 'genetherapy', 'crispr']);
+  const bad = reg.meds.filter((d) => !d.target || !d.mechanism
+    || (!ENGINE_DRIVEN.has(d.cls) && !(d.effects && d.effects.length))).map((d) => d.id);
+  return [bad.length === 0, bad.length ? bad.slice(0, 5).join(', ') : reg.meds.length + ' medicines'];
+});
+check('Every hazardous agent is described by mechanism only', 'a hazard note, and no preparation detail', (reg) => {
+  // Matches instructional language only. Ordinary biochemistry ("ATP synthesis",
+  // "protein synthesis") must not trip this, so the patterns require a how-to object.
+  const banned = /(how to (make|produce|prepare|obtain|acquire|synthesi[sz]e)|step[- ]by[- ]step|recipe for|synthesi[sz]ed? (it )?(at home|from)|where to (buy|obtain|get)|available from|purchase(d)? from|supplier|mail[- ]order|starting material is|precursor(s)? (are|is) available)/i;
+  const flagged = [...reg.chems, ...reg.cells].filter((e) => e.hazard);
+  const bad = flagged.filter((e) => banned.test([e.hazard, e.use, e.mechanism, e.func].filter(Boolean).join(' '))).map((e) => e.id);
+  return [bad.length === 0, bad.length ? bad.join(', ') : flagged.length + ' agents, mechanism only'];
+});
+
 export function runAccuracyChecks(reg) {
   return CHECKS.map((c) => {
     try { const [pass, got] = c.fn(reg); return { name: c.name, expected: c.expected, got, pass: !!pass }; }

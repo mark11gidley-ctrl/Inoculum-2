@@ -10,6 +10,7 @@ import { installPhysicsUI } from './ui/physicsui.js';
 import { installEcology } from './ui/ecology.js';
 import { installImmunology } from './ui/immunology.js';
 import { installLabTools } from './ui/labtools.js';
+import { installLabTools3 } from './ui/labtools3.js';
 import { installGenetics } from './ui/genetics.js';
 import { installTissues } from './ui/tissues.js';
 import { installProgress } from './ui/progress.js';
@@ -17,7 +18,7 @@ import { installScenes } from './ui/scenes.js';
 import { installSandbox } from './ui/sandbox.js';
 import { installJunctionUI } from './ui/junctionui.js';
 
-const MODULES = [installCompare, installChemistry, installDiseases, installPharmacy, installDoctor, installLabTools, installLabTools2, installPathways, installPhysicsUI, installEcology, installImmunology, installGenetics, installTissues, installProgress, installScenes, installSandbox, installJunctionUI];
+const MODULES = [installCompare, installChemistry, installDiseases, installPharmacy, installDoctor, installLabTools, installLabTools2, installLabTools3, installPathways, installPhysicsUI, installEcology, installImmunology, installGenetics, installTissues, installProgress, installScenes, installSandbox, installJunctionUI];
 export function installModules(app, api) {
   app.tools = app.tools || [];
   for (const m of MODULES) m(app, api);

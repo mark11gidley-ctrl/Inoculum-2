@@ -1,3 +1,10 @@
+PLAY
+
+https://mark11gidley-ctrl.github.io/Inoculum-2/
+
+
+
+
 # Cell Sandbox
 
 A browser sandbox for cell biology, chemistry, disease and medicine. Every cell, chemical, disease
@@ -44,13 +51,13 @@ It prints every check with the simulated value and exits non-zero if any fails.
 
 | | Count | Notes |
 |---|---|---|
-| Cell types | 469 | 191 human (incl. immortal cell lines and the whole germ line, gonad and early embryo), 41 other mammals, 11 birds, 10 reptiles, 8 amphibians, 22 fish, 50 plant & algae, 29 invertebrates, 107 microbes — bacteria, archaea, fungi, protists, slime moulds, 22 viruses. 50 are reproductive cells: gametes, germ-line stages, gonadal and tract cells, early embryo and placenta, and plant/animal/fungal reproduction |
+| Cell types | 890 | grouped in the palette as You, Animals, Plants/algae/fungi and Microbes: 309 human (incl. immortal and engineered lines and the whole germ line, gonad and early embryo), 78 other mammals, 30 birds, 23 reptiles, 17 amphibians, 49 fish, 90 invertebrates, 105 plant and algal, 30 fungal, 35 protist, 85 bacterial, 11 archaeal, 28 viral. ~50 are reproductive cells: gametes, germ-line stages, gonadal and tract cells, early embryo and placenta |
 | Sandbox tools | 17 | grab, pin, microneedle, cut, tension tweezers, build-junction, dye injector, heating/cryo probe, electrode, micro-pump, feeder, oxygen line, wall, wound, eraser |
 | Cell–cell junctions | 11 | adherens, desmosome, tight, gap, plasmodesmata, chemical synapse, immune synapse, platelet bridge, rouleaux, shared wall (chains), conjugation pilus |
-| Chemicals | 124 | ions, buffers, nutrients, hormones, neurotransmitters, plant hormones, inhibitors, lab reagents, stains, junction & signalling reagents, morphogen |
-| Diseases | 71 | genetic, infectious, cancer, metabolic, immune, neurological, blood and heart, plant and fish |
-| Medicines | 78 | with target, mechanism, pharmacokinetics, side effects and resistance |
-| Laboratory instruments | 33 | microscopes (bright-field to confocal, super-resolution and EM), FRAP, microinjection, electroporation, cryostorage, centrifuge, haemocytometer, patch clamp, microelectrode array, gels, PCR and qPCR, Sanger sequencing, chromatography, mass spectrometry, ELISA, blots, MIC panels, blood films, Ames test, plates, autoclave |
+| Chemicals | 198 | ions, buffers, nutrients, metabolites, signalling lipids, hormones, neurotransmitters, plant hormones, agrochemicals, solvents, detergents, dyes and stains, laboratory reagents, junction & signalling reagents, morphogen, and hazardous agents described by mechanism only |
+| Diseases | 130 | genetic, infectious, cancer, metabolic, immune, neurological, blood and heart, kidney and liver, lung and airway, endocrine, plant and fish |
+| Medicines | 148 | with target, mechanism, pharmacokinetics, side effects and resistance |
+| Laboratory instruments | 87 | microscopy from bright-field to confocal, light-sheet, super-resolution, TIRF, AFM, SEM, TEM and cryo-EM; electrophysiology from patch clamp to multi-electrode arrays and patch-seq; optical and magnetic tweezers, microrheometry, respirometry; qPCR, digital PCR, Sanger, nanopore, single-cell RNA-seq, spatial transcriptomics, ATAC-seq, ChIP-seq, CRISPR editing and pooled screens; mass spectrometry, MALDI imaging, NMR, HPLC; flow sorting, mass cytometry, organoids, organ-on-chip, bioprinting, bioreactors, chemostats; MIC panels, time-kill curves, biofilm, scratch, transwell, spheroid, clonogenic, comet, ELISA, western blot and metabolic flux assays; blood gas, osmometry, coagulation and elastography; plant phenotyping and pressure chambers |
 | Molecular benches | 6 | central dogma, mutation tool, karyotype, Punnett square, CRISPR, GFP reporter |
 | Tissues | 11 | skin, heart, nerve network, capillary, gut, alveoli, nephron, bone, leaf, root, fish gill |
 | Pathway explorers | 13 | glycolysis, TCA, respiratory chain, pentose phosphate, β-oxidation, urea cycle, Calvin cycle, light reactions, insulin, GPCR, MAPK, apoptosis, action potential |
@@ -59,9 +66,9 @@ It prints every check with the simulated value and exits non-zero if any fails.
 | Immunology models | 5 | infection timeline, clonal selection, affinity maturation, vaccination, tolerance |
 | Whole systems | 6 | glucose–insulin, immunity, clotting, neuromuscular junction, plant water, fish osmoregulation |
 | Patient cases | 14 | Doctor Mode: order tests, diagnose, prescribe, see the outcome |
-| Presets | 44 | ready-made scenes, incl. 10 that showcase cell connections and the probes |
-| Challenges / quizzes / achievements | 155 / 82 / 34 | with XP and 15 skill trees |
-| Accuracy checks | 189 | run from the interface or `npm test` |
+| Presets | 64 | ready-made scenes, incl. scenes that showcase cell connections and the probes |
+| Challenges / quizzes / achievements | 199 / 108 / 34 | with XP and 15 skill trees |
+| Accuracy checks | 198 | run from the interface or `npm test` |
 
 ### Physics
 

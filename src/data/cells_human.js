@@ -6,6 +6,9 @@ const ANIMAL_TARGETS = ['NaK-ATPase', 'tubulin', 'actin', 'DNA', 'RNApolII', 'mi
 const MAMMAL_IONS = { nai: 12, ki: 140, cli: 10 };
 const STD_PERM = { k: 1, na: 0.04, cl: 0.45 };
 
+// Packs may give phys.temp as a plain body temperature in °C; the simulation wants a range.
+const tempRange = (t) => (typeof t === 'number' ? { opt: t, max: t + 6 } : t);
+
 export function mammal(id, d) {
   const p = d.phys || {};
   return {
@@ -15,7 +18,8 @@ export function mammal(id, d) {
       vmFixed: p.vmFixed, mito: p.mito ?? true, atp: p.atp || V(3, 'mM', [1, 10], 'bionumbers'),
       osmo: { b: 0.4, lyse: 1.9, wall: false, in0: 290, ...(p.osmo || {}) },
       cycle: p.cycle || null, lifespan: p.lifespan || null, speed: p.speed || V(0, 'µm/s', null, 'sim'),
-      temp: p.temp || { opt: 37, max: 43 }, ...p.extra,
+      temp: tempRange(p.temp) || { opt: 37, max: 43 },
+      o2Use: p.o2Use, anaerobic: p.anaerobic, glyCap: p.glyCap, pHrange: p.pHrange, ...p.extra,
     },
     targets: [...(d.noDefaultTargets ? [] : ANIMAL_TARGETS), ...(d.targets || [])].filter((t) => !(d.lacks || []).includes(t)),
     receptors: d.receptors || [], behaviors: d.behaviors || [], organelles: d.organelles || ['nucleus', 'mitochondria', 'rough ER', 'Golgi apparatus', 'lysosomes', 'cytoskeleton'],

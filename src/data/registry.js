@@ -18,13 +18,33 @@ function normalizeCell(t) {
 }
 
 export function buildRegistry() {
-  const cells = [...HUMAN_CELLS, ...(extra.OTHER_CELLS || []), ...(extra.MORE_CELLS || []), ...(extra.MORE_CELLS2 || []), ...(extra.VERTEBRATE_CELLS || []), ...(extra.MORE_CELLS3 || []), ...(extra.MORE_CELLS4 || []), ...(extra.MORE_CELLS5 || [])].map(normalizeCell);
+  const rawCells = [...HUMAN_CELLS, ...(extra.OTHER_CELLS || []), ...(extra.MORE_CELLS || []), ...(extra.MORE_CELLS2 || []), ...(extra.VERTEBRATE_CELLS || []), ...(extra.MORE_CELLS3 || []), ...(extra.HUMAN_CELLS2 || []), ...(extra.MAMMAL_BIRD_CELLS || []), ...(extra.HERP_FISH_CELLS || []), ...(extra.INVERT_CELLS || []), ...(extra.PLANT_CELLS2 || []), ...(extra.FUNGUS_PROTIST_CELLS || []), ...(extra.MICROBE_CELLS2 || []), ...(extra.EXTRA_CELLS2 || []), ...(extra.EXTRA_CELLS3 || []), ...(extra.MORE_CELLS4 || []), ...(extra.MORE_CELLS5 || [])].map(normalizeCell);
+  // Two development lines were merged here. Both independently built some of the same cells,
+  // diseases and medicines, under different ids. Drop exact id duplicates, then collapse
+  // same-name duplicates (keeping the first — the canonical/older entry), so each real thing
+  // appears once. `remap` records dropped-id → kept-id so references can be fixed up.
+  const nameKey = (x) => (x.name || '').trim().toLowerCase();
+  const dedupe = (arr, remap) => {
+    const seenId = new Set(), seenName = new Map(), out = [];
+    for (const x of arr) {
+      if (x.id != null) { if (seenId.has(x.id)) continue; seenId.add(x.id); }
+      const k = nameKey(x);
+      if (k && seenName.has(k)) { if (remap && x.id != null) remap.set(x.id, seenName.get(k)); continue; }
+      if (k) seenName.set(k, x.id);
+      out.push(x);
+    }
+    return out;
+  };
+  const cellRemap = new Map();
+  const cells = dedupe(rawCells, cellRemap);
+  // Fix any infection host list that pointed at a dropped duplicate cell.
+  for (const c of cells) { const host = c.phys && c.phys.infect && c.phys.infect.host; if (Array.isArray(host)) c.phys.infect.host = host.map((h) => cellRemap.get(h) || h); }
   const cellMap = new Map(cells.map((c) => [c.id, c]));
-  const chems = extra.CHEMICALS || [];
+  const chems = dedupe(extra.CHEMICALS || []);
   const chemMap = new Map(chems.map((c) => [c.id, c]));
-  const meds = extra.MEDICINES || [];
+  const meds = dedupe(extra.MEDICINES || []);
   for (const m of meds) if (!chemMap.has(m.id)) chemMap.set(m.id, m); // medicines act through the same engine
-  const diseases = extra.DISEASES || [];
+  const diseases = dedupe(extra.DISEASES || []);
   const reg = {
     sources: SOURCES,
     cells, chems, meds, diseases,
