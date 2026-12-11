@@ -37,9 +37,8 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
+      # ubuntu-latest ships the Android SDK (platform-34, build-tools, licenses accepted)
+      # at $ANDROID_SDK_ROOT, so Gradle finds it with no extra setup action.
       - name: Build debug APK
         working-directory: android
         run: ./gradlew assembleDebug --no-daemon --stacktrace
