@@ -5,13 +5,36 @@ import { drawCellIcon, drawGlyph } from '../render/icons.js';
 
 const TABS = [
   { id: 'cells', label: '🧫 Cells' }, { id: 'chems', label: '⚗ Chemicals' }, { id: 'diseases', label: '🦠 Diseases' },
-  { id: 'meds', label: '💊 Medicines' }, { id: 'tools', label: '🔬 Tools' }, { id: 'skills', label: '🏆 Skills' },
+  { id: 'meds', label: '💊 Medicines' }, { id: 'sandbox', label: '🛠 Sandbox' }, { id: 'tools', label: '🔬 Benches' }, { id: 'skills', label: '🏆 Skills' },
 ];
 const GROUP_ORDER = { human: 0, mammal: 1, bird: 2, reptile: 3, amphib: 4, fish: 5, animal: 6, plant: 7, fungus: 8, microbe: 9 };
 const GROUP_NAME = { human: 'Human', mammal: 'Other mammals', bird: 'Birds', reptile: 'Reptiles', amphib: 'Amphibians', fish: 'Fish', animal: 'Invertebrates', plant: 'Plants & algae', fungus: 'Fungi', microbe: 'Microbes & viruses' };
 // Top-level sections, so the list reads as kinds of life before it reads as organs.
 const SECTION_OF = { human: 'You', mammal: 'Animals', bird: 'Animals', reptile: 'Animals', amphib: 'Animals', fish: 'Animals', animal: 'Animals', plant: 'Plants, algae & fungi', fungus: 'Plants, algae & fungi', microbe: 'Microbes & viruses' };
 const SECTION_ORDER = { You: 0, Animals: 1, 'Plants, algae & fungi': 2, 'Microbes & viruses': 3, Other: 4 };
+// Species tabs for the cell tab — a scrollable strip of taxonomic groups that narrows the
+// list fast. Each tab carries an icon and is counted live. Taxonomy comes from the cell's
+// `group` (for animals) and `kingdomName` (for microbes), so every cell lands in exactly one.
+const SPECIES_TABS = [
+  { id: 'all', label: 'All', icon: '✳', test: () => true },
+  { id: 'human', label: 'Human', icon: '🧍', test: (c) => c.group === 'human' },
+  { id: 'mammal', label: 'Mammals', icon: '🐾', test: (c) => c.group === 'mammal' },
+  { id: 'bird', label: 'Birds', icon: '🐦', test: (c) => c.group === 'bird' },
+  { id: 'reptile', label: 'Reptiles', icon: '🦎', test: (c) => c.group === 'reptile' },
+  { id: 'amphib', label: 'Amphibians', icon: '🐸', test: (c) => c.group === 'amphib' || c.group === 'amphibian' },
+  { id: 'fish', label: 'Fish', icon: '🐟', test: (c) => c.group === 'fish' },
+  { id: 'invert', label: 'Invertebrates', icon: '🦑', test: (c) => c.group === 'animal' },
+  { id: 'plant', label: 'Plants', icon: '🌿', test: (c) => c.kingdomName === 'plant' },
+  { id: 'fungus', label: 'Fungi', icon: '🍄', test: (c) => c.kingdomName === 'fungus' },
+  { id: 'bacteria', label: 'Bacteria', icon: '🦠', test: (c) => c.kingdomName === 'bacteria' },
+  { id: 'protist', label: 'Protists', icon: '🫧', test: (c) => c.kingdomName === 'protist' },
+  { id: 'archaea', label: 'Archaea', icon: '🌋', test: (c) => c.kingdomName === 'archaea' },
+  { id: 'virus', label: 'Viruses', icon: '🧬', test: (c) => c.kingdomName === 'virus' },
+  { id: 'lines', label: 'Cell lines', icon: '🧪', test: (c) => /Cell line/i.test(c.cat) },
+  { id: 'immune', label: 'Immune', icon: '🛡', test: (c) => c.cat === 'Immune' },
+  { id: 'neuro', label: 'Neural', icon: '⚡', test: (c) => c.cat === 'Nervous' || c.cat === 'Sensory' },
+];
+let cellFilter = 'all';
 
 let current = 'cells';
 const providers = {};
@@ -51,6 +74,22 @@ function render() {
   for (const b of document.querySelectorAll('#paletteTabs .btn')) b.classList.toggle('on', b.dataset.tab === current);
   const q = document.getElementById('paletteSearch').value.trim().toLowerCase();
   let items = current === 'cells' ? cellItems() : providers[current] ? providers[current]() : [];
+  // group-filter chips on the cells tab
+  const chipHost = document.getElementById('paletteChips') || (() => { const el = h('div', { id: 'paletteChips' }); document.getElementById('paletteSearch').after(el); return el; })();
+  chipHost.innerHTML = '';
+  if (current === 'cells') {
+    chipHost.style.display = 'flex';
+    chipHost.className = 'species-strip';
+    for (const f of SPECIES_TABS) {
+      const n = f.id === 'all' ? items.length : items.filter((i) => f.test(app.reg.cell(i.id))).length;
+      if (f.id !== 'all' && !n) continue;
+      const on = cellFilter === f.id;
+      chipHost.append(h('button', { class: 'spectab' + (on ? ' on' : ''), title: `${f.label} — ${n} cell${n === 1 ? '' : 's'}`, onclick: () => { cellFilter = f.id; render(); } },
+        h('span', { class: 'ico' }, f.icon), h('span', { class: 'lab' }, f.label), h('span', { class: 'cnt' }, String(n))));
+    }
+    const ff = SPECIES_TABS.find((f) => f.id === cellFilter);
+    if (ff && ff.id !== 'all') items = items.filter((i) => ff.test(app.reg.cell(i.id)));
+  } else chipHost.style.display = 'none';
   if (q) items = items.filter((i) => (i.name + ' ' + (i.sub || '') + ' ' + i.cat).toLowerCase().includes(q));
   list.innerHTML = '';
   if (!items.length) { list.append(h('div', { class: 'cat-h' }, 'No matching entries')); return; }

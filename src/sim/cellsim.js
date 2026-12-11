@@ -2,6 +2,8 @@
 import { boyleVantHoff, ghk, michaelisMenten, monod, ctmi, clamp, tempActivity } from './models.js';
 import { chemEffects, blankEffects, hasTarget } from './pharm.js';
 import { GLUCOSE_PER_CELL_MOL_S as PH_GLUCOSE_MOL_S } from './physics.js';
+import { mitoProgress } from './reproduction.js';
+import { stepCaCell, gqDrive } from './signaling.js';
 
 const UNIT_S = { s: 1, min: 60, h: 3600, hours: 3600, days: 86400, day: 86400, years: 31557600, 'day in blood': 86400 };
 export const toSeconds = (v) => (v ? v.value * (UNIT_S[v.unit] || 86400) : Infinity);
@@ -253,6 +255,10 @@ function growMicrobe(c, type, world, L, fx, dt, Tf) {
   c.r = c.r0 * Math.min(1.45, sc) * c.sizeF;
   if (type.style && type.style.fam === 24 && type.style.variant === 3) c.mitosis = clamp((c.mass - 1.2) / 0.8, 0, 1);
   else c.mitosis = clamp((c.mass - 1.85) / 0.15, 0, 1) * 0.99;
+  // Prokaryotic septum (binary fission) pinches the rod/coccus in the middle; hyphae
+  // extend at the tip instead of pinching, so no furrow there.
+  c.furrow = (type.style && type.style.fam === 24) ? 0 : c.mitosis;
+  c.mitoStage = c.mitosis > 0.05 ? 5 : -1;
   if (c.mass >= 2 && !c.flags.contactInhibited) { c.mass = 1; world.divide(c, type); }
   // sporulation under starvation (Bacillus)
   if (type.behaviors.includes('sporulate') && L.glucose < 0.05 && !c.spore) { c.sporeT = (c.sporeT || 0) + dt; if (c.sporeT > 8 * 3600) { c.spore = true; c.flags.spore = true; } }
@@ -266,6 +272,9 @@ function advanceCycle(c, type, world, L, fx, dt, Tf) {
   const egf = fx.agonist.EGFR || 0;
   const activatedLymph = type.behaviors.includes('adaptive') ? c.flags.activated : true;
   if (c.phase === 'G1' || c.phase === 'G0') {
+    // A daughter that took the differentiated fate in an asymmetric division leaves the
+    // proliferative pool for good (terminal differentiation; Alberts ch. 22).
+    if (c.flags.differentiated && !cancer) { c.phase = 'G0'; c.quiescent = true; return; }
     const crowd = world.neighborCount(c, c.r * 2.6);
     const contact = !cancer && crowd > 5 && type.kingdomName === 'animal';
     if (!serum && !cancer && !egf) { c.phase = 'G0'; return; }
@@ -307,7 +316,12 @@ function advanceCycle(c, type, world, L, fx, dt, Tf) {
     }
     c.phase = next;
   }
-  c.mitosis = c.phase === 'M' ? clamp(c.phaseT / cy.M, 0, 1) : 0;
+  if (c.phase === 'M') {
+    const prog = clamp(c.phaseT / cy.M, 0, 1);
+    c.mitosis = prog;
+    const ms = mitoProgress(prog);
+    c.mitoStage = ms.index; c.furrow = ms.furrow; c.metaPlate = ms.plate;
+  } else { c.mitosis = 0; c.furrow = 0; c.mitoStage = -1; }
 }
 
 // ---------------- behaviours ----------------
@@ -333,7 +347,8 @@ function randomWalk(c, rng, speed, persist, dt) {
 
 function behave(c, type, world, L, fx, dt, Tf) {
   const B = type.behaviors, P = type.phys, rng = world.rng;
-  const speed = (P.speed ? P.speed.value : 0) * Math.min(1.5, Tf) * (c.atp > 0.4 ? 1 : c.atp / 0.4);
+  // a cell held by junctions has to drag its partners: a mating pair or chain swims slowly
+  const speed = (P.speed ? P.speed.value : 0) * Math.min(1.5, Tf) * (c.atp > 0.4 ? 1 : c.atp / 0.4) / (1 + (c.bonded || 0) * 2);
   c.vx = 0; c.vy = 0;
   const canMove = !c.fixed && !c.fixedChem && fx.actin < 0.5;
   // immune: phagocytes
@@ -395,10 +410,24 @@ function behave(c, type, world, L, fx, dt, Tf) {
     const ph = c.beatPh % 1;
     c.phase2 = ph < 0.3 ? Math.sin((ph / 0.3) * Math.PI) * (1 + 0.5 * fx.pumpBlock) : 0;
   }
+  // Gq-coupled second messenger: muscarinic / histamine / α1 / purinergic agonists raise
+  // IP₃ and set off calcium-induced calcium release (GDB 1990). The cytosolic Ca²⁺
+  // transient — not the agonist directly — is what drives smooth-muscle contraction and
+  // regulated secretion, and it is frequency-encoded (Berridge). Tracked on every animal
+  // cell that has a Gq input so the inspector and renderer can show the oscillation.
+  const beta = type.kingdomName === 'animal' ? gqDrive(fx) : 0;
+  if (beta > 0.05 || c.cai !== undefined) {
+    const spike = stepCaCell(c, beta, dt);
+    if (spike) c.glow = Math.max(c.glow, 0.7);
+    c.caBeta = beta;
+  }
   if (B.includes('contract') && !B.includes('beat')) {
-    const stim = (fx.agonist.nAChR || 0) + (c.stim || 0) + (fx.agonist.M3 || 0) + (fx.agonist.H1 || 0) * 0.7 + (fx.agonist.alpha1 || 0);
-    c.phase2 += ((stim > 0.2 ? 1 : 0) - c.phase2) * Math.min(1, dt * 5);
-    if (stim > 0.2) c.glow = Math.max(c.glow, 0.5);
+    const nic = (fx.agonist.nAChR || 0) + (c.stim || 0); // skeletal-type direct drive
+    // calcium-driven contraction: tension tracks the cytosolic Ca²⁺ (µM), sigmoid around ~0.5 µM
+    const caTension = c.cai !== undefined ? clamp((c.cai - 0.3) / 0.7, 0, 1) : 0;
+    const target = Math.max(nic > 0.2 ? 1 : 0, caTension);
+    c.phase2 += (target - c.phase2) * Math.min(1, dt * 5);
+    if (target > 0.2) c.glow = Math.max(c.glow, 0.5);
     c.stim = Math.max(0, (c.stim || 0) - dt * 2);
   }
   // pigment cells: fish melanophores aggregate with adrenaline (α2), disperse otherwise
@@ -423,9 +452,46 @@ function behave(c, type, world, L, fx, dt, Tf) {
     c.phase2 += (act - c.phase2) * Math.min(1, dt / 20);
   }
   if (B.includes('cnidocyte') && L.chems && (L.chems.prey || 0) > 0 && c.phase2 < 1) c.phase2 = Math.min(1, c.phase2 + dt * 20);
+  // bioluminescence: needs O₂ and ATP; dinoflagellates flash when the medium is disturbed
+  // (shear), fireflies and bacteria glow steadily. Shown as a sustained glow.
+  if (B.includes('luminesce') && c.atp > 0.3) {
+    const trigger = type.kingdomName === 'protist' ? Math.min(1, (world.shearPa || 0) / 0.1) : 0.6;
+    c.lum = Math.max((c.lum || 0) * Math.exp(-dt / (type.kingdomName === 'protist' ? 0.4 : 4)), trigger * (c.atp > 0.4 ? 1 : 0));
+    c.glow = Math.max(c.glow, c.lum * 0.9);
+  }
+  // social amoeba cAMP relay: a starving cell releases a cAMP pulse and chases the gradient
+  if (B.includes('cAMP') && world.secrete) {
+    const starving = L.glucose < 0.3;
+    if (starving && c.atp > 0.3) {
+      c.campT = (c.campT || rng() * 360) + dt;
+      if (c.campT > 360) { c.campT = 0; world.secrete(c, 'camp', 2e-8, 30); c.glow = Math.max(c.glow, 0.5); }
+    }
+  }
+  // predatory bacteria home in on prey and burst it from inside
+  if (B.includes('predator') && canMove && c.atp > 0.3) {
+    const prey = nearestTarget(c, world, 120, (o) => { const ot = world.typeOf(o); return o.alive && ot && ot.kingdomName === 'bacteria' && ot.id !== type.id && (ot.gram === '-' || !ot.gram); });
+    if (prey) {
+      const d = Math.hypot(prey.x - c.x, prey.y - c.y);
+      if (d < c.r + prey.r + 0.5) { c.preyT = (c.preyT || 0) + dt; if (c.preyT > 3600) { c.preyT = 0; prey.hookDmg = (prey.hookDmg || 0) + 1; prey.hookWhy = 'Invaded and consumed from within by ' + type.name; c.mass += 0.4; } }
+      else { moveToward(c, prey.x, prey.y, speed, dt); }
+    } else randomWalk(c, rng, speed, 2, dt);
+  }
+  // positional information: a cell reads the local morphogen concentration and commits to
+  // one of three fates by crossing fixed thresholds (Wolpert's French-flag model). Fate 2
+  // nearest the source, fate 1 at intermediate levels, fate 0 in the low tail.
+  if (B.includes('morphogenSense')) {
+    const M = (L.chems && L.chems.morphogen) || 0;
+    const fate = M > 3e-4 ? 2 : M > 8e-5 ? 1 : 0;
+    // commitment ratchets up and, once high, is remembered (differentiation is not freely reversible)
+    if (fate > (c.fate ?? -1)) { c.fate = fate; if (fate >= 1) c.flags.committed = true; }
+    else if (c.fate === undefined) c.fate = fate;
+    c.morphogen = M;
+  }
+  // cytoplasmic streaming: a visible internal churn in giant plant/algal and slime-mould cells
+  if (B.includes('streaming')) c.stream = (c.stream || 0) + dt * ((type.phys.extra?.streaming?.value || 5) / 10);
   if (c.glow > 0) c.glow = Math.max(0, c.glow - dt * (world.visualSlow ? 1.5 : 4));
   // Brownian motion for unattached small particles/cells (Stokes–Einstein)
-  if (!c.fixed && Math.abs(c.vx) + Math.abs(c.vy) === 0) {
+  if (!c.fixed && !c.bonded && Math.abs(c.vx) + Math.abs(c.vy) === 0) {
     const Dm = KT / (6 * Math.PI * 1e-3 * Math.max(c.r, 0.02) * 1e-6) * 1e12; // µm²/s
     const s = Math.sqrt(2 * Dm * dt);
     c.x += s * rng.normal(); c.y += s * rng.normal();

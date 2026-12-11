@@ -5,6 +5,9 @@ import { initCell, updateCell, kill } from './cellsim.js';
 import { InfectionEngine } from './infection.js';
 import * as PH from './physics.js';
 import { stepInteractions } from './interactions.js';
+import { initJunctions, stepJunctions, junctionMechanics, onDivide as junctionDivide } from './junctions.js';
+import { stepDevices, wallMechanics } from './devices.js';
+import { divisionModeOf, planDivision, daughterPloidy } from './reproduction.js';
 
 class SpatialHash {
   constructor(cell = 40) { this.s = cell; this.map = new Map(); }
@@ -45,6 +48,8 @@ export class World {
     this.births = 0; this.deaths = 0;
     this.engulfs = 0; this.ctlKills = 0; this.spikes = 0; this.beats = 0; this.lastDeathMode = null;
     this.infection = new InfectionEngine(this);
+    initJunctions(this);
+    this.devices = []; this.walls = [];
   }
   on(ev, fn) { (this.listeners[ev] ||= []).push(fn); }
   emit(ev, data) { for (const f of this.listeners[ev] || []) f(data); }
@@ -63,6 +68,7 @@ export class World {
     this.byId.delete(c.id);
   }
   clear() { this.cells = []; this.byId.clear(); this.particles = []; this.injuries = []; this.flow = null; this.capHit = false; this.immune = { antibody: 0, cd8Active: false, memory: {} };
+    initJunctions(this); this.devices = []; this.walls = [];
     this.births = this.deaths = this.engulfs = this.ctlKills = this.spikes = this.beats = 0; this.lastDeathMode = null; this.time = 0; }
   query(x, y, r, fn) {
     this.hash.query(x, y, r, fn);
@@ -81,16 +87,24 @@ export class World {
   }
   divide(c, type) {
     if (this.cells.length >= this.maxCells) { this.capHit = true; return null; }
-    const ang = type.kingdomName === 'bacteria' || type.style?.fam === 3 ? c.angle : this.rng() * Math.PI * 2;
-    const off = c.r0 * 0.9;
+    // Pick how this cell reproduces (fission / budding / asymmetric / meiosis / symmetric)
+    // and lay out the daughter accordingly.
+    const mode = divisionModeOf(type);
+    const plan = planDivision(mode, c, type, this.rng);
+    const ang = plan.ang;
+    const off = plan.off;
+    const dflags = { ...c.flags, degranulated: false, ...(plan.daughterFlags || {}) };
     const d = initCell({ id: this.nextId++, type: c.type, x: c.x + Math.cos(ang) * off, y: c.y + Math.sin(ang) * off }, type, this.rng, {
-      flags: { ...c.flags, degranulated: false }, resist: c.resist, mutations: c.mutations, extraTargets: c.extraTargets, z: c.z, angle: c.angle,
+      flags: dflags, resist: c.resist, mutations: c.mutations, extraTargets: c.extraTargets, z: c.z, angle: c.angle,
       fixed: c.fixed && !c.flags.cancer,
     });
-    c.x -= Math.cos(ang) * off * 0.5; c.y -= Math.sin(ang) * off * 0.5;
+    c.x -= Math.cos(ang) * off * plan.motherShift; c.y -= Math.sin(ang) * off * plan.motherShift;
+    if (plan.motherFlags) c.flags = { ...c.flags, ...plan.motherFlags };
+    c.ploidy = daughterPloidy(mode, c.ploidy ?? 2); d.ploidy = daughterPloidy(mode, (c.ploidy ?? 2) * (mode === 'meiosis' ? 2 : 1));
     d.age = 0; c.age = Math.min(c.age, c.lifespanS * 0.3);
-    d.phase = 'G1'; d.phaseT = 0; d.mass = 1; c.mitosis = 0; d.gfp = c.gfp; d.stains = {};
+    d.phase = 'G1'; d.phaseT = 0; d.mass = plan.daughterMass; d.sizeF = plan.daughterSizeF; c.mitosis = 0; c.furrow = 0; d.gfp = c.gfp; d.stains = {};
     d.lifespanS = c.lifespanS; d.infections = [];
+    this.divisionMode = mode;
     // spontaneous mutation (resistance genes etc.) with real per-division rates × optional teaching accelerator
     const rates = type.phys.mutRates;
     if (rates) for (const cls in rates) {
@@ -102,6 +116,9 @@ export class World {
     }
     if (c.flags.cancer && this.rng() < 0.02 * this.mutationBoost) { d.flags = { ...d.flags, p53lost: true }; }
     this.cells.push(d); this.byId.set(d.id, d); this.births++;
+    if (c.gfp) d.gfp = c.gfp;
+    if (c.flags.lethalRad) { kill(c, 'apoptosis', this, 'Mitotic catastrophe: radiation-damaged chromosomes failed at division'); kill(d, 'apoptosis', this, 'Mitotic catastrophe: radiation-damaged chromosomes failed at division'); }
+    junctionDivide(this, c, d, type);
     this.emit('birth', d);
     return d;
   }
@@ -136,6 +153,8 @@ export class World {
       updateCell(c, t, this, dt);
     }
     stepInteractions(this, dt);
+    stepJunctions(this, dt);
+    stepDevices(this, dt);
     for (const h of this.worldHooks) h(this, dt);
     this.physics(dt);
     // remove long-dead cells (cleared by phagocytes / disintegrated)
@@ -199,7 +218,7 @@ export class World {
     // Wall shear stress of the current flow band (Poiseuille: τ = 2η·vmax/R).
     this.shearPa = this.flow ? PH.wallShearStress(Math.abs(this.flow.v), this.flow.r, F.eta) : 0;
     for (const c of this.cells) {
-      if (c.fixed || !c.alive && c.deathMode === 'fixed') continue;
+      if (c.fixed || c.grabbed || !c.alive && c.deathMode === 'fixed') continue;
       const type = this.typeOf(c);
       const p = type ? this.props(type) : null;
       const r = Math.max(0.05, c.r || (p ? p.radiusUm : 5));
@@ -210,7 +229,8 @@ export class World {
         if (this.brownian) {
           const D = PH.brownianD(r, F.eta, F.temp);
           if (D > 0.02) {
-            const sd = PH.rmsDisplacement(D, mdt);
+            // a cell held in a cluster diffuses as part of the cluster, not on its own
+            const sd = PH.rmsDisplacement(D, mdt) / Math.sqrt(1 + (c.bonded || 0) * 2);
             mx += (this.rng() * 2 - 1) * sd * 1.732;
             my += (this.rng() * 2 - 1) * sd * 1.732;
           }
@@ -249,23 +269,29 @@ export class World {
     // span 26 Pa for a red cell to 15 MPa for E. coli). Cells of an adhesive type that are
     // just touching are also pulled together, which is what makes epithelia form sheets.
     for (const c of this.cells) {
-      if (c.fixed || c.r < 0.3) continue;
+      if (c.grabbed || c.r < 0.3) continue;
+      const movable = !c.fixed;
       const ct = this.typeOf(c), cp = ct ? this.props(ct) : null;
       const reach = c.r * 2 + 4 + (cp && this.adhesionOn ? c.r * 0.6 : 0);
+      // Accumulate the contact-stress tensor so a cell squeezed between neighbours can be
+      // deformed. Penetration depth is the weight; the principal axis of the tensor is the
+      // direction of greatest compression, and the cell flattens along it (bulges across).
+      let Txx = 0, Txy = 0, Tyy = 0, press = 0;
       this.query(c.x, c.y, reach, (o) => {
         if (o === c || o.r < 0.3) return;
         const dx = c.x - o.x, dy = c.y - o.y, d = Math.hypot(dx, dy) || 0.01;
         const minD = (c.r + o.r) * 0.85;
         if (d < minD) {
+          const w = minD - d, ux = dx / d, uy = dy / d;
+          Txx += w * ux * ux; Txy += w * ux * uy; Tyy += w * uy * uy; press += w;
           let share = 0.25;
           if (this.physicsOn && cp) {
             const ot = this.typeOf(o), op = ot ? this.props(ot) : null;
             // the softer cell yields more: share ∝ E_other/(E_self+E_other)
             if (op) share = 0.5 * op.stiffnessPa / (cp.stiffnessPa + op.stiffnessPa);
           }
-          const push = (minD - d) * (o.fixed ? share * 2 : share);
-          c.x += (dx / d) * push; c.y += (dy / d) * push;
-        } else if (this.physicsOn && this.adhesionOn && cp && cp.adhesion > 0.3 && !c.detached && c.alive && o.alive) {
+          if (movable) { const push = w * (o.fixed ? share * 2 : share); c.x += ux * push; c.y += uy * push; }
+        } else if (movable && this.physicsOn && this.adhesionOn && cp && cp.adhesion > 0.3 && !c.detached && c.alive && o.alive) {
           const ot = this.typeOf(o);
           if (ot && ot.group === ct.group && d < minD * 1.35) {
             const pull = (d - minD) * 0.04 * cp.adhesion * (this.adhesionStrengthOf(ot) || 0.3);
@@ -273,7 +299,27 @@ export class World {
           }
         }
       });
+      // Soft-body deformation. Deformability falls with Young's modulus: a red cell
+      // (26 Pa) flattens readily, a walled bacterium or plant cell (>10 MPa) does not.
+      if (c.alive && cp) {
+        const soft = 1 / (1 + cp.stiffnessPa / 800);
+        if (press > 0.02 && soft > 0.03) {
+          const tr = Txx + Tyy, diff = Txx - Tyy;
+          const aniso = Math.sqrt(diff * diff + 4 * Txy * Txy) / (tr + 1e-6);   // 0..1 directionality
+          const compAng = 0.5 * Math.atan2(2 * Txy, diff);                       // max-compression axis
+          const strain = Math.min(0.55, soft * (press / (c.r + 1)) * 0.9);
+          const target = 1 + strain * aniso;
+          c.defAx = (c.defAx || 1) + (target - (c.defAx || 1)) * Math.min(1, mdt * 2);
+          c.defAng = compAng + Math.PI / 2;                                      // long axis ⟂ compression
+          c.press = press;
+        } else {
+          c.defAx = (c.defAx || 1) + (1 - (c.defAx || 1)) * Math.min(1, mdt * 1.2); // relax to round
+          c.press = 0;
+        }
+      }
     }
+    junctionMechanics(this, mdt);
+    wallMechanics(this);
   }
   adhesionStrengthOf(type) { return this.props(type).adhesion; }
   injuryNear(c) { for (const j of this.injuries) if (Math.hypot(c.x - j.x, c.y - j.y) < j.r) return 1; return 0; }
@@ -283,11 +329,13 @@ export class World {
     return { live, dead };
   }
   serialize() {
-    const keep = ['id', 'type', 'x', 'y', 'r0', 'angle', 'z', 'seed', 'health', 'alive', 'deadT', 'lysed', 'deathMode', 'atp', 'vm', 'nai', 'ki', 'cli', 'vol', 'sizeF', 'phase', 'phaseT', 'flags', 'resist', 'mutations', 'extraTargets', 'age', 'lifespanS', 'mass', 'dna', 'fixed', 'stains', 'gfp', 'infections', 'sickle', 'detached', 'beatPh'];
+    const keep = ['id', 'type', 'x', 'y', 'r0', 'angle', 'z', 'seed', 'health', 'alive', 'deadT', 'lysed', 'deathMode', 'atp', 'vm', 'nai', 'ki', 'cli', 'vol', 'sizeF', 'phase', 'phaseT', 'flags', 'resist', 'mutations', 'extraTargets', 'age', 'lifespanS', 'mass', 'dna', 'fixed', 'stains', 'gfp', 'infections', 'sickle', 'detached', 'beatPh', 'dye'];
     return {
       version: 1, time: this.time, size: this.size, nextId: this.nextId, mutationBoost: this.mutationBoost,
       env: this.env.serialize(), flow: this.flow, injuries: this.injuries, immune: this.immune,
       cells: this.cells.map((c) => { const o = {}; for (const k of keep) if (c[k] !== undefined) o[k] = c[k]; return o; }),
+      bonds: [...this.bonds.values()].flat().map((b) => ({ a: b.a, b: b.b, type: b.type, age: b.age, rest: b.rest, from: b.from, progress: b.progress })),
+      devices: this.devices, walls: this.walls,
     };
   }
   load(s) {
@@ -301,6 +349,14 @@ export class World {
       Object.assign(c, o); c.r = c.r0;
       this.cells.push(c); this.byId.set(c.id, c);
       this.nextId = Math.max(this.nextId, c.id + 1);
+    }
+    this.devices = s.devices || []; this.walls = s.walls || [];
+    for (const b of s.bonds || []) {
+      const A = this.byId.get(b.a), B = this.byId.get(b.b);
+      if (!A || !B) continue;
+      const k = b.a < b.b ? b.a + ':' + b.b : b.b + ':' + b.a;
+      const arr = this.bonds.get(k) || []; this.bonds.set(k, arr);
+      arr.push({ a: b.a, b: b.b, type: b.type, age: b.age, rest: b.rest, from: b.from, progress: b.progress || 0, strength: 0, maturity: 1, open: 1, tension: 0 });
     }
   }
 }

@@ -166,6 +166,8 @@ export class Renderer {
       else { D.fill(0, o + 12, o + 20); }
       if (c.gfp) D[o + 18] = Math.max(D[o + 18], c.gfp);
       D[o + 20] = c.vol || 1; D[o + 21] = c.lysed ? 1 : 0; D[o + 22] = c.phase2 || 0; D[o + 23] = c.id === selectedId ? 1 : 0;
+      // soft-body deformation + mitotic furrow + membrane activity (location 7 in the shader)
+      D[o + 24] = c.defAx || 1; D[o + 25] = c.defAng || 0; D[o + 26] = c.furrow || 0; D[o + 27] = c.caBeta || 0;
       k++;
     }
     return k;

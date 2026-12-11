@@ -51,10 +51,12 @@ It prints every check with the simulated value and exits non-zero if any fails.
 
 | | Count | Notes |
 |---|---|---|
-| Cell types | 849 | grouped in the palette as You, Animals, Plants/algae/fungi and Microbes: 297 human (incl. immortal and engineered lines), 59 other mammals, 29 birds, 23 reptiles, 17 amphibians, 47 fish, 85 invertebrates, 102 plant and algal, 28 fungal, 35 protist, 84 bacterial, 12 archaeal, 31 viral |
-| Chemicals | 206 | ions, buffers, nutrients, metabolites, signalling lipids, hormones, neurotransmitters, plant hormones, agrochemicals, solvents, detergents, dyes and stains, laboratory reagents, and hazardous agents described by mechanism only |
-| Diseases | 92 | genetic, infectious, cancer, metabolic, immune, neurological, blood and heart, plant and fish |
-| Medicines | 130 | with target, mechanism, pharmacokinetics, side effects and resistance |
+| Cell types | 890 | grouped in the palette as You, Animals, Plants/algae/fungi and Microbes: 309 human (incl. immortal and engineered lines and the whole germ line, gonad and early embryo), 78 other mammals, 30 birds, 23 reptiles, 17 amphibians, 49 fish, 90 invertebrates, 105 plant and algal, 30 fungal, 35 protist, 85 bacterial, 11 archaeal, 28 viral. ~50 are reproductive cells: gametes, germ-line stages, gonadal and tract cells, early embryo and placenta |
+| Sandbox tools | 17 | grab, pin, microneedle, cut, tension tweezers, build-junction, dye injector, heating/cryo probe, electrode, micro-pump, feeder, oxygen line, wall, wound, eraser |
+| Cell–cell junctions | 11 | adherens, desmosome, tight, gap, plasmodesmata, chemical synapse, immune synapse, platelet bridge, rouleaux, shared wall (chains), conjugation pilus |
+| Chemicals | 198 | ions, buffers, nutrients, metabolites, signalling lipids, hormones, neurotransmitters, plant hormones, agrochemicals, solvents, detergents, dyes and stains, laboratory reagents, junction & signalling reagents, morphogen, and hazardous agents described by mechanism only |
+| Diseases | 130 | genetic, infectious, cancer, metabolic, immune, neurological, blood and heart, kidney and liver, lung and airway, endocrine, plant and fish |
+| Medicines | 148 | with target, mechanism, pharmacokinetics, side effects and resistance |
 | Laboratory instruments | 87 | microscopy from bright-field to confocal, light-sheet, super-resolution, TIRF, AFM, SEM, TEM and cryo-EM; electrophysiology from patch clamp to multi-electrode arrays and patch-seq; optical and magnetic tweezers, microrheometry, respirometry; qPCR, digital PCR, Sanger, nanopore, single-cell RNA-seq, spatial transcriptomics, ATAC-seq, ChIP-seq, CRISPR editing and pooled screens; mass spectrometry, MALDI imaging, NMR, HPLC; flow sorting, mass cytometry, organoids, organ-on-chip, bioprinting, bioreactors, chemostats; MIC panels, time-kill curves, biofilm, scratch, transwell, spheroid, clonogenic, comet, ELISA, western blot and metabolic flux assays; blood gas, osmometry, coagulation and elastography; plant phenotyping and pressure chambers |
 | Molecular benches | 6 | central dogma, mutation tool, karyotype, Punnett square, CRISPR, GFP reporter |
 | Tissues | 11 | skin, heart, nerve network, capillary, gut, alveoli, nephron, bone, leaf, root, fish gill |
@@ -64,9 +66,9 @@ It prints every check with the simulated value and exits non-zero if any fails.
 | Immunology models | 5 | infection timeline, clonal selection, affinity maturation, vaccination, tolerance |
 | Whole systems | 6 | glucose–insulin, immunity, clotting, neuromuscular junction, plant water, fish osmoregulation |
 | Patient cases | 14 | Doctor Mode: order tests, diagnose, prescribe, see the outcome |
-| Presets | 54 | ready-made scenes |
+| Presets | 64 | ready-made scenes, incl. scenes that showcase cell connections and the probes |
 | Challenges / quizzes / achievements | 199 / 108 / 34 | with XP and 15 skill trees |
-| Accuracy checks | 180 | run from the interface or `npm test` |
+| Accuracy checks | 198 | run from the interface or `npm test` |
 
 ### Physics
 
@@ -86,12 +88,70 @@ The simulation runs real fluid mechanics rather than tuned motion.
 
 Thirty-four of the accuracy checks cover this layer specifically.
 
+### Cell connections
+
+Cells that touch do not just jostle — the right pairs build real, persistent junctions, and each one
+is a bond with a strength in piconewtons that the right insult can break. Nothing is scripted: the
+connection forms because the two cells are compatible and in contact, and breaks because of what
+happens to it.
+
+- **Cadherin junctions** (adherens, desmosomes, tight junctions) zip epithelia into sheets. They are
+  homophilic — E-cadherin binds E, N binds N, so mixed cell types sort themselves out — and they need
+  extracellular calcium, so flooding EDTA or EGTA opens a monolayer within minutes (the calcium switch)
+  and adding calcium back reseals it. Mature desmosomes become calcium-independent.
+- **Gap junctions and plasmodesmata** join two cytoplasms: small molecules, injected tracer dye, ATP
+  and calcium waves pass through, and an action potential crosses straight over — which is why a sheet
+  of cardiomyocytes entrains into one beat. Acid or a blocker (carbenoxolone, heptanol) closes them.
+- **Chemical and immune synapses** are one-way: an excitable cell drives the next across a synapse, and
+  a killer T or NK cell grips an infected or MHC-low target while it delivers perforin.
+- **Microbes** show it too: streptococci stay joined in chains and staphylococci in clusters because
+  they do not finish separating, and a plasmid donor reaches out with a pilus and conjugates a copy of
+  its resistance genes — but only the acquired, plasmid-borne ones — into a neighbour.
+- **Platelets** bridge through fibrinogen once activated, and red cells stack into rouleaux in still plasma.
+
+Eleven junction types, drawn live over the dish (toggle with **J** or the 🔗 button), and built, cut,
+pulled on or dye-traced by hand with the **Sandbox** tools. Twelve accuracy checks cover this layer.
+
+### Reproduction, mechanics and signalling
+
+Cells do not simply pop in two. Division follows the route the cell really uses: **binary fission**
+splits a bacterium end-to-end along its long axis with a septum; a **budding** yeast throws off a small
+daughter at a polarised bud site that then grows up; a **stem cell** divides **asymmetrically**, one
+daughter self-renewing while the other differentiates and leaves the cycle; **meiosis** halves the
+genome. Mammalian mitosis runs through its real sub-phases — prophase, prometaphase, metaphase, a
+strikingly brief anaphase, telophase and a cleavage furrow that ingresses through cytokinesis (timings
+after Alberts).
+
+Two of the classic intracellular oscillators run as genuine ODE models. The **cyclin–cdc2** engine
+(Goldbeter 1991) is a self-sustaining relaxation oscillator with a ~25–40 min period. Gq-coupled
+agonists — acetylcholine, histamine, adrenaline — set off **calcium-induced calcium release**
+(Goldbeter–Dupont–Berridge 1990), and the calcium signal is **frequency-encoded**: more agonist gives
+faster spikes of roughly constant amplitude (Berridge), and it is that calcium transient — not the
+agonist directly — that drives smooth-muscle contraction and regulated secretion.
+
+Mechanics are soft-body: a cell squeezed between neighbours builds up a contact-stress tensor and
+**flattens** along the axis of compression, by an amount set by its Young's modulus — a red cell (26 Pa)
+deforms readily into the honeycomb packing of a crowded smear, a walled bacterium or plant cell (>10 MPa)
+barely yields. And a **morphogen** released from a source settles into an exponential reaction–diffusion
+gradient (decay length √Dτ); cells that read it commit to graded fates by crossing fixed thresholds — the
+French-flag model (Wolpert). Ten accuracy checks cover these systems.
+
+### Sandbox tools
+
+The **🛠 Sandbox** palette tab is the hand in the dish, organised into handling, junctions, probes and
+environment. Grab and move a cell (its junctions stretch and tear), pin it, puncture it with a
+microneedle, cut its junctions or pull on it with a known force and see which bonds give way; build a
+junction between two cells (or be told why they cannot) and inject tracer dye to map gap-junction
+coupling; drop a heating or cryo probe, a stimulating electrode, a micro-pump, a nutrient feeder or an
+oxygen line; and draw barrier walls, wound the tissue or erase a probe.
+
 ---
 
 ## Using it
 
-- **Left panel** — palette: cells, chemicals, diseases, medicines, tools, skills. Click an item to
-  use it, double-click for its full card with sources.
+- **Left panel** — palette: cells, chemicals, diseases, medicines, sandbox tools, benches, skills.
+  A row of group-filter chips narrows the 400-plus cells fast. Click an item to use it, double-click
+  for its full card with sources.
 - **Centre** — the dish, about 2 mm across. Scroll to zoom from the whole dish down inside a single
   cell; drag to pan. The scale bar is always correct.
 - **Right panel** — progress, environment sliders, active diseases and drugs, the inspector for the

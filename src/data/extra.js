@@ -1,4 +1,10 @@
 // Aggregates the optional registry modules (filled phase by phase).
+// This file is the merge point of two development lines: master's large cell/chemical/
+// medicine/disease library and the junction/reproduction branch. Where both lines added an
+// entry with the same id, byId() keeps the first (master's) and drops the duplicate.
+const byId = (arr) => { const m = new Map(); for (const x of arr) if (x && x.id != null && !m.has(x.id)) m.set(x.id, x); return [...m.values()]; };
+
+// ---- cells (master's modules) ----
 export { OTHER_CELLS } from './cells_other.js';
 export { MORE_CELLS } from './cells_more.js';
 export { MORE_CELLS2 } from './cells_more2.js';
@@ -13,18 +19,28 @@ export { FUNGUS_PROTIST_CELLS } from './cells_fungi.js';
 export { MICROBE_CELLS2 } from './cells_microbes2.js';
 export { EXTRA_CELLS2 } from './cells_extra2.js';
 export { EXTRA_CELLS3 } from './cells_extra3.js';
+// ---- cells (junction/reproduction branch) ----
+export { MORE_CELLS4 } from './cells_more4.js';
+export { MORE_CELLS5 } from './cells_more5.js';
+
 import { CHEMICALS as CHEM1 } from './chemicals.js';
 import { CHEMICALS2 } from './chemicals2.js';
 import { CHEMICALS3 } from './chemicals3.js';
-export const CHEMICALS = [...CHEM1, ...CHEMICALS2, ...CHEMICALS3];
+import { CHEMICALS4 } from './chemicals4.js';
+export const CHEMICALS = byId([...CHEM1, ...CHEMICALS2, ...CHEMICALS3, ...CHEMICALS4]);
+
 import { MEDICINES as MED1 } from './medicines.js';
 import { MEDICINES2 } from './medicines2.js';
 import { MEDICINES3 } from './medicines3.js';
-export const MEDICINES = [...MED1, ...MEDICINES2, ...MEDICINES3];
+import { MEDICINES4 } from './medicines4.js';
+export const MEDICINES = byId([...MED1, ...MEDICINES2, ...MEDICINES3, ...MEDICINES4]);
+
 import { DISEASES as DIS1 } from './diseases.js';
 import { DISEASES3 } from './diseases3.js';
 import { DISEASES4 } from './diseases4.js';
-export const DISEASES = [...DIS1, ...DISEASES3, ...DISEASES4];
+import { DISEASES5 } from './diseases5.js';
+export const DISEASES = byId([...DIS1, ...DISEASES3, ...DISEASES4, ...DISEASES5]);
+
 import { TOOLS as T1 } from './tools.js';
 import { TOOLS2 } from './tools2.js';
 import { TOOLS3 } from './tools3.js';
@@ -35,7 +51,8 @@ import { SCENARIOS as SC1 } from './scenarios.js';
 import { SCENARIOS2 } from './scenarios2.js';
 import { SCENARIOS3 } from './scenarios3.js';
 import { SCENARIOS4 } from './scenarios4.js';
-export const SCENARIOS = [...SC1, ...SCENARIOS2, ...SCENARIOS3, ...SCENARIOS4];
+import { SCENARIOS5 } from './scenarios5.js';
+export const SCENARIOS = [...SC1, ...SCENARIOS2, ...SCENARIOS3, ...SCENARIOS4, ...SCENARIOS5];
 import { CASES as CA1 } from './cases.js';
 import { CASES2 } from './cases2.js';
 export const CASES = [...CA1, ...CASES2];

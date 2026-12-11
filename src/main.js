@@ -347,6 +347,7 @@ function defaultScene() {
   cam.x = S * 0.45; cam.y = S * 0.5; cam.zoom = Math.min(center.clientWidth, center.clientHeight) / S * 1.1;
 }
 app.defaultScene = defaultScene;
+app.refreshInspector = refreshInspector;
 
 // ---------------- main loop ----------------
 let last = performance.now(), fpsAcc = 0, fpsN = 0, fpsT = 0;

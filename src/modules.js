@@ -15,10 +15,14 @@ import { installGenetics } from './ui/genetics.js';
 import { installTissues } from './ui/tissues.js';
 import { installProgress } from './ui/progress.js';
 import { installScenes } from './ui/scenes.js';
+import { installSandbox } from './ui/sandbox.js';
+import { installJunctionUI } from './ui/junctionui.js';
 
-const MODULES = [installCompare, installChemistry, installDiseases, installPharmacy, installDoctor, installLabTools, installLabTools2, installLabTools3, installPathways, installPhysicsUI, installEcology, installImmunology, installGenetics, installTissues, installProgress, installScenes];
+const MODULES = [installCompare, installChemistry, installDiseases, installPharmacy, installDoctor, installLabTools, installLabTools2, installLabTools3, installPathways, installPhysicsUI, installEcology, installImmunology, installGenetics, installTissues, installProgress, installScenes, installSandbox, installJunctionUI];
 export function installModules(app, api) {
   app.tools = app.tools || [];
   for (const m of MODULES) m(app, api);
-  api.registerTab('tools', () => app.tools.map((t) => ({ ...t, locked: !app.isUnlocked('tool', t.id) })));
+  const isSandbox = (t) => /^Sandbox/.test(t.cat || '');
+  api.registerTab('sandbox', () => app.tools.filter(isSandbox).map((t) => ({ ...t, locked: !app.isUnlocked('tool', t.id) })));
+  api.registerTab('tools', () => app.tools.filter((t) => !isSandbox(t)).map((t) => ({ ...t, locked: !app.isUnlocked('tool', t.id) })));
 }
