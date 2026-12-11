@@ -1,0 +1,8 @@
+<resources>
+    <!-- Full-bleed dark theme with no action bar; the web UI provides all chrome. -->
+    <style name="Theme.CellSandbox" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:windowBackground">@color/app_bg</item>
+        <item name="android:statusBarColor">@color/app_bg</item>
+        <item name="android:navigationBarColor">@color/app_bg</item>
+    </style>
+</resources>
