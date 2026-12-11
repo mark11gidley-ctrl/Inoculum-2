@@ -18,7 +18,7 @@ function normalizeCell(t) {
 }
 
 export function buildRegistry() {
-  const cells = [...HUMAN_CELLS, ...(extra.OTHER_CELLS || []), ...(extra.MORE_CELLS || []), ...(extra.MORE_CELLS2 || []), ...(extra.VERTEBRATE_CELLS || []), ...(extra.MORE_CELLS3 || [])].map(normalizeCell);
+  const cells = [...HUMAN_CELLS, ...(extra.OTHER_CELLS || []), ...(extra.MORE_CELLS || []), ...(extra.MORE_CELLS2 || []), ...(extra.VERTEBRATE_CELLS || []), ...(extra.MORE_CELLS3 || []), ...(extra.HUMAN_CELLS2 || []), ...(extra.MAMMAL_BIRD_CELLS || []), ...(extra.HERP_FISH_CELLS || []), ...(extra.INVERT_CELLS || [])].map(normalizeCell);
   const cellMap = new Map(cells.map((c) => [c.id, c]));
   const chems = extra.CHEMICALS || [];
   const chemMap = new Map(chems.map((c) => [c.id, c]));
