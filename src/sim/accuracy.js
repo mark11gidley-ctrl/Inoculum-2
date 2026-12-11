@@ -1021,12 +1021,18 @@ check('Every challenge has a runnable test', 'test is a function and is given a 
   const bad = reg.challenges.filter((c) => typeof c.test !== 'function' || !c.name || !c.task).length;
   return [bad === 0, bad ? bad + ' malformed' : reg.challenges.length + ' challenges'];
 });
-check('Every medicine declares a target and an effect', 'no drug without a mechanism', (reg) => {
-  const bad = reg.meds.filter((d) => !d.target || !d.mechanism || !d.effects || !d.effects.length).map((d) => d.id);
+check('Every medicine declares a target and a mechanism', 'and a dose-response effect unless it acts through another engine', (reg) => {
+  // Vaccines, gene therapy and genome editing act through the immune and genetics
+  // engines rather than the receptor/enzyme effects engine, so they carry no effects list.
+  const ENGINE_DRIVEN = new Set(['vaccine', 'genetherapy', 'crispr']);
+  const bad = reg.meds.filter((d) => !d.target || !d.mechanism
+    || (!ENGINE_DRIVEN.has(d.cls) && !(d.effects && d.effects.length))).map((d) => d.id);
   return [bad.length === 0, bad.length ? bad.slice(0, 5).join(', ') : reg.meds.length + ' medicines'];
 });
 check('Every hazardous agent is described by mechanism only', 'a hazard note, and no preparation detail', (reg) => {
-  const banned = /\b(synthesi[sz]|how to make|recipe|extract(ion)? protocol|purchase|obtain from|supplier)\b/i;
+  // Matches instructional language only. Ordinary biochemistry ("ATP synthesis",
+  // "protein synthesis") must not trip this, so the patterns require a how-to object.
+  const banned = /(how to (make|produce|prepare|obtain|acquire|synthesi[sz]e)|step[- ]by[- ]step|recipe for|synthesi[sz]ed? (it )?(at home|from)|where to (buy|obtain|get)|available from|purchase(d)? from|supplier|mail[- ]order|starting material is|precursor(s)? (are|is) available)/i;
   const flagged = [...reg.chems, ...reg.cells].filter((e) => e.hazard);
   const bad = flagged.filter((e) => banned.test([e.hazard, e.use, e.mechanism, e.func].filter(Boolean).join(' '))).map((e) => e.id);
   return [bad.length === 0, bad.length ? bad.join(', ') : flagged.length + ' agents, mechanism only'];
