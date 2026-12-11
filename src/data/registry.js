@@ -40,6 +40,9 @@ export function buildRegistry() {
   // Fix any infection host list that pointed at a dropped duplicate cell.
   for (const c of cells) { const host = c.phys && c.phys.infect && c.phys.infect.host; if (Array.isArray(host)) c.phys.infect.host = host.map((h) => cellRemap.get(h) || h); }
   const cellMap = new Map(cells.map((c) => [c.id, c]));
+  // Alias every dropped duplicate id to the cell that replaced it, so scenarios, presets and
+  // any other code that still spawns by the old id keep working after de-duplication.
+  for (const [dropped, kept] of cellRemap) { const c = cellMap.get(kept); if (c && !cellMap.has(dropped)) cellMap.set(dropped, c); }
   const chems = dedupe(extra.CHEMICALS || []);
   const chemMap = new Map(chems.map((c) => [c.id, c]));
   const meds = dedupe(extra.MEDICINES || []);
