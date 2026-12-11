@@ -251,7 +251,7 @@ export const MEDICINES4 = [
     pk: { thalf: 2.5, Vd: 50, ka: 2, F: 0.9, route: 'oral' },
     side: 'Safe at correct doses; overdose causes NAPQI-driven liver failure, treated with N-acetylcysteine.',
     resistance: 'None.',
-    effects: [],
+    effects: [{ target: 'COX', kind: 'antagonist', receptor: 'COX', ec50: 2e-5, n: 1, emax: 0.6 }],
   }),
   m('morphine', 'Morphine', 'General', {
     cls: 'opioid', formula: 'C17H19NO3', mw: 285.3, src: 'gg',
