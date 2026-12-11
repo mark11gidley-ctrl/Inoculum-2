@@ -1,6 +1,7 @@
 // REGISTRY: aggregates every data entry and validates it. Engines only read from here.
 import { HUMAN_CELLS } from './cells_human.js';
 import { SOURCES } from './sources.js';
+import { enrichCell } from './enrich.js';
 import * as extra from './extra.js';
 
 const KINGDOM_CODE = { animal: 0, plant: 1, bacteria: 2, virus: 3, fungus: 4, protist: 5, archaea: 6 };
@@ -37,6 +38,10 @@ export function buildRegistry() {
   };
   const cellRemap = new Map();
   const cells = dedupe(rawCells, cellRemap);
+  // Complete firing behaviour on neurons and meiotic/ploidy status on germ cells, in one
+  // audited place (see enrich.js). Applied after de-duplication so each surviving cell is
+  // enriched exactly once; the id aliases below share these same objects.
+  for (const c of cells) enrichCell(c);
   // Fix any infection host list that pointed at a dropped duplicate cell.
   for (const c of cells) { const host = c.phys && c.phys.infect && c.phys.infect.host; if (Array.isArray(host)) c.phys.infect.host = host.map((h) => cellRemap.get(h) || h); }
   const cellMap = new Map(cells.map((c) => [c.id, c]));

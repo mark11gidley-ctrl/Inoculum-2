@@ -36,6 +36,41 @@ const SPECIES_TABS = [
 ];
 let cellFilter = 'all';
 
+// "Use" axis: fold the many free-text categories into a handful of functional systems so
+// the list can be grouped by what a cell DOES as well as by what organism it comes from.
+// Each entry gives the display name and its sort order; the cell's own `cat` is the
+// second-level header. Anything unmapped falls into "Other".
+const USE_SECTION = {
+  Nervous: 'Nervous & sensory', Sensory: 'Nervous & sensory', Motor: 'Nervous & sensory',
+  Muscle: 'Muscle & skeleton', Skeletal: 'Muscle & skeleton',
+  Immune: 'Immune & blood', Blood: 'Immune & blood', Defence: 'Immune & blood',
+  Reproductive: 'Reproductive & development', Developmental: 'Reproductive & development', Stem: 'Reproductive & development',
+  Endocrine: 'Endocrine & glandular', Glandular: 'Endocrine & glandular', Secretory: 'Endocrine & glandular',
+  Digestive: 'Digestive & metabolic', Metabolic: 'Digestive & metabolic', Storage: 'Digestive & metabolic',
+  Kidney: 'Kidney & excretory', Excretory: 'Kidney & excretory',
+  Respiratory: 'Respiratory', Lung: 'Respiratory',
+  Vascular: 'Circulatory & vascular', Circulatory: 'Circulatory & vascular',
+  Skin: 'Skin, lining & connective', 'Skin & epithelia': 'Skin, lining & connective', Epithelial: 'Skin, lining & connective',
+  Connective: 'Skin, lining & connective', 'Connective & bone': 'Skin, lining & connective',
+  Organs: 'Organs & composite tissues',
+  Leaf: 'Plant tissues', Root: 'Plant tissues', Flower: 'Plant tissues', Seed: 'Plant tissues',
+  'Ground tissue': 'Plant tissues', Meristem: 'Plant tissues', Algae: 'Plant tissues',
+  Bacteria: 'Microbes & viruses', Archaea: 'Microbes & viruses', Protist: 'Microbes & viruses', Protists: 'Microbes & viruses',
+  Fungi: 'Microbes & viruses', Fungus: 'Microbes & viruses', Virus: 'Microbes & viruses', Viruses: 'Microbes & viruses',
+  'Cell line': 'Lab & model systems', 'Cell lines': 'Lab & model systems', 'Model organism': 'Lab & model systems', 'Classic specimens': 'Lab & model systems',
+  // A few cells carry an organism name as their category rather than a function.
+  Fish: 'Other animal tissues', Amphibian: 'Other animal tissues', Bird: 'Other animal tissues', Invertebrate: 'Other animal tissues',
+};
+const USE_ORDER = {
+  'Nervous & sensory': 0, 'Muscle & skeleton': 1, 'Circulatory & vascular': 2, 'Immune & blood': 3,
+  'Respiratory': 4, 'Digestive & metabolic': 5, 'Kidney & excretory': 6, 'Endocrine & glandular': 7,
+  'Skin, lining & connective': 8, 'Reproductive & development': 9, 'Organs & composite tissues': 10,
+  'Plant tissues': 11, 'Other animal tissues': 12, 'Microbes & viruses': 13, 'Lab & model systems': 14, 'Other': 15,
+};
+const useSecOf = (c) => USE_SECTION[c.cat] || 'Other';
+// Grouping axis for the cell list: by organism ('species', the default) or by function ('use').
+let groupMode = 'species';
+
 let current = 'cells';
 const providers = {};
 export function registerTab(id, fn) { providers[id] = fn; }
@@ -57,10 +92,16 @@ const grp = (c) => (c.kingdomName === 'fungus' ? 'fungus' : c.group);
 
 function cellItems() {
   const reg = app.reg;
+  const byUse = groupMode === 'use';
   const items = reg.cells.map((c) => ({
     id: c.id, name: c.name, sub: `${fmtNum(c.size.value)} µm · ${c.cat}`,
-    section: SECTION_OF[grp(c)] || 'Other', cat: `${GROUP_NAME[grp(c)] || grp(c)} — ${c.cat}`,
-    order: (SECTION_ORDER[SECTION_OF[grp(c)] || 'Other'] ?? 4) * 10000 + (GROUP_ORDER[grp(c)] ?? 9) * 100,
+    // Species grouping: section = kind of life, header = organism group — organ.
+    // Use grouping: section = functional system, header = system — organism group.
+    section: byUse ? useSecOf(c) : (SECTION_OF[grp(c)] || 'Other'),
+    cat: byUse ? `${useSecOf(c)} — ${GROUP_NAME[grp(c)] || grp(c)}` : `${GROUP_NAME[grp(c)] || grp(c)} — ${c.cat}`,
+    order: byUse
+      ? (USE_ORDER[useSecOf(c)] ?? 14) * 10000 + (GROUP_ORDER[grp(c)] ?? 9) * 100
+      : (SECTION_ORDER[SECTION_OF[grp(c)] || 'Other'] ?? 4) * 10000 + (GROUP_ORDER[grp(c)] ?? 9) * 100,
     icon: (cv) => drawCellIcon(cv, c), badges: [c.simplified && 'simp', c.uncertain && 'unc'].filter(Boolean),
     tip: () => `<b>${esc(c.name)}</b><div>${esc(c.func || '')}</div>${vTipHTML(c.size)}`,
     drag: { kind: 'cell', id: c.id }, activate: () => app.emit('tool', { kind: 'cell', id: c.id }), locked: !app.isUnlocked('cell', c.id),
@@ -76,8 +117,17 @@ function render() {
   let items = current === 'cells' ? cellItems() : providers[current] ? providers[current]() : [];
   // group-filter chips on the cells tab
   const chipHost = document.getElementById('paletteChips') || (() => { const el = h('div', { id: 'paletteChips' }); document.getElementById('paletteSearch').after(el); return el; })();
+  // Group-by toggle: lets the cell list be organised by organism or by function.
+  const groupHost = document.getElementById('paletteGroup') || (() => { const el = h('div', { id: 'paletteGroup' }); chipHost.before(el); return el; })();
+  groupHost.innerHTML = '';
   chipHost.innerHTML = '';
   if (current === 'cells') {
+    groupHost.style.display = 'flex';
+    groupHost.className = 'group-toggle';
+    groupHost.append(h('span', { class: 'gt-lab' }, 'Group by'));
+    for (const g of [{ id: 'species', label: '🧬 Species' }, { id: 'use', label: '⚙ Use' }]) {
+      groupHost.append(h('button', { class: 'gt-btn' + (groupMode === g.id ? ' on' : ''), onclick: () => { groupMode = g.id; render(); } }, g.label));
+    }
     chipHost.style.display = 'flex';
     chipHost.className = 'species-strip';
     for (const f of SPECIES_TABS) {
@@ -89,7 +139,7 @@ function render() {
     }
     const ff = SPECIES_TABS.find((f) => f.id === cellFilter);
     if (ff && ff.id !== 'all') items = items.filter((i) => ff.test(app.reg.cell(i.id)));
-  } else chipHost.style.display = 'none';
+  } else { chipHost.style.display = 'none'; groupHost.style.display = 'none'; }
   if (q) items = items.filter((i) => (i.name + ' ' + (i.sub || '') + ' ' + i.cat).toLowerCase().includes(q));
   list.innerHTML = '';
   if (!items.length) { list.append(h('div', { class: 'cat-h' }, 'No matching entries')); return; }
