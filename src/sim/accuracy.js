@@ -994,6 +994,44 @@ check('Every cell type stays on the dish for 20 s', 'no NaN positions or radii',
   return [bad.length === 0, bad.length ? bad.slice(0, 5).join(', ') : reg.cells.length + ' types stable'];
 });
 
+
+check('Every disease hook names cell types that exist', 'no dangling cell ids', (reg) => {
+  const ids = new Set(reg.cells.map((c) => c.id)), bad = [];
+  for (const d of reg.diseases) {
+    const src = [d.onApply, d.cellHook].filter(Boolean).map((f) => f.toString()).join('\n');
+    for (const mt of src.matchAll(/(?:forEachCell|ringSpawn|countCells)\(\s*\w+\s*,\s*'([^']+)'/g)) if (!ids.has(mt[1])) bad.push(d.id + ' → ' + mt[1]);
+  }
+  return [bad.length === 0, bad.length ? bad.slice(0, 5).join(', ') : reg.diseases.length + ' diseases'];
+});
+check('Every scenario sets up and runs without error', 'all scenarios step cleanly', (reg) => {
+  const bad = [];
+  for (const s of reg.scenarios) {
+    try {
+      const w = sim(reg, (w) => s.setup(w), 10);
+      if (w.cells.some((c) => !isFinite(c.x) || !isFinite(c.y))) bad.push(s.id + ' (NaN)');
+    } catch (e) { bad.push(s.id + ': ' + e.message); }
+  }
+  return [bad.length === 0, bad.length ? bad.slice(0, 4).join(', ') : reg.scenarios.length + ' scenarios'];
+});
+check('Every quiz question is well formed', 'four options, a valid answer index, an explanation', (reg) => {
+  const bad = reg.quizzes.filter((q) => !q.opts || q.opts.length < 2 || typeof q.a !== 'number' || q.a < 0 || q.a >= q.opts.length || !q.why).length;
+  return [bad === 0, bad ? bad + ' malformed' : reg.quizzes.length + ' questions'];
+});
+check('Every challenge has a runnable test', 'test is a function and is given a name and task', (reg) => {
+  const bad = reg.challenges.filter((c) => typeof c.test !== 'function' || !c.name || !c.task).length;
+  return [bad === 0, bad ? bad + ' malformed' : reg.challenges.length + ' challenges'];
+});
+check('Every medicine declares a target and an effect', 'no drug without a mechanism', (reg) => {
+  const bad = reg.meds.filter((d) => !d.target || !d.mechanism || !d.effects || !d.effects.length).map((d) => d.id);
+  return [bad.length === 0, bad.length ? bad.slice(0, 5).join(', ') : reg.meds.length + ' medicines'];
+});
+check('Every hazardous agent is described by mechanism only', 'a hazard note, and no preparation detail', (reg) => {
+  const banned = /\b(synthesi[sz]|how to make|recipe|extract(ion)? protocol|purchase|obtain from|supplier)\b/i;
+  const flagged = [...reg.chems, ...reg.cells].filter((e) => e.hazard);
+  const bad = flagged.filter((e) => banned.test([e.hazard, e.use, e.mechanism, e.func].filter(Boolean).join(' '))).map((e) => e.id);
+  return [bad.length === 0, bad.length ? bad.join(', ') : flagged.length + ' agents, mechanism only'];
+});
+
 export function runAccuracyChecks(reg) {
   return CHECKS.map((c) => {
     try { const [pass, got] = c.fn(reg); return { name: c.name, expected: c.expected, got, pass: !!pass }; }

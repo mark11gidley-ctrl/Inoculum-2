@@ -44,11 +44,11 @@ It prints every check with the simulated value and exits non-zero if any fails.
 
 | | Count | Notes |
 |---|---|---|
-| Cell types | 352 | 142 human (incl. 7 immortal cell lines), 20 other mammals, 10 birds, 10 reptiles, 7 amphibians, 20 fish, 41 plant, 20 invertebrates, 82 microbes — 39 bacteria, 3 archaea, 8 fungi, 13 protists, 19 viruses |
-| Chemicals | 114 | ions, buffers, nutrients, hormones, neurotransmitters, plant hormones, inhibitors, lab reagents, stains |
-| Diseases | 71 | genetic, infectious, cancer, metabolic, immune, neurological, blood and heart, plant and fish |
-| Medicines | 78 | with target, mechanism, pharmacokinetics, side effects and resistance |
-| Laboratory instruments | 33 | microscopes (bright-field to confocal, super-resolution and EM), FRAP, microinjection, electroporation, cryostorage, centrifuge, haemocytometer, patch clamp, microelectrode array, gels, PCR and qPCR, Sanger sequencing, chromatography, mass spectrometry, ELISA, blots, MIC panels, blood films, Ames test, plates, autoclave |
+| Cell types | 849 | grouped in the palette as You, Animals, Plants/algae/fungi and Microbes: 297 human (incl. immortal and engineered lines), 59 other mammals, 29 birds, 23 reptiles, 17 amphibians, 47 fish, 85 invertebrates, 102 plant and algal, 28 fungal, 35 protist, 84 bacterial, 12 archaeal, 31 viral |
+| Chemicals | 206 | ions, buffers, nutrients, metabolites, signalling lipids, hormones, neurotransmitters, plant hormones, agrochemicals, solvents, detergents, dyes and stains, laboratory reagents, and hazardous agents described by mechanism only |
+| Diseases | 92 | genetic, infectious, cancer, metabolic, immune, neurological, blood and heart, plant and fish |
+| Medicines | 130 | with target, mechanism, pharmacokinetics, side effects and resistance |
+| Laboratory instruments | 87 | microscopy from bright-field to confocal, light-sheet, super-resolution, TIRF, AFM, SEM, TEM and cryo-EM; electrophysiology from patch clamp to multi-electrode arrays and patch-seq; optical and magnetic tweezers, microrheometry, respirometry; qPCR, digital PCR, Sanger, nanopore, single-cell RNA-seq, spatial transcriptomics, ATAC-seq, ChIP-seq, CRISPR editing and pooled screens; mass spectrometry, MALDI imaging, NMR, HPLC; flow sorting, mass cytometry, organoids, organ-on-chip, bioprinting, bioreactors, chemostats; MIC panels, time-kill curves, biofilm, scratch, transwell, spheroid, clonogenic, comet, ELISA, western blot and metabolic flux assays; blood gas, osmometry, coagulation and elastography; plant phenotyping and pressure chambers |
 | Molecular benches | 6 | central dogma, mutation tool, karyotype, Punnett square, CRISPR, GFP reporter |
 | Tissues | 11 | skin, heart, nerve network, capillary, gut, alveoli, nephron, bone, leaf, root, fish gill |
 | Pathway explorers | 13 | glycolysis, TCA, respiratory chain, pentose phosphate, β-oxidation, urea cycle, Calvin cycle, light reactions, insulin, GPCR, MAPK, apoptosis, action potential |
@@ -57,9 +57,9 @@ It prints every check with the simulated value and exits non-zero if any fails.
 | Immunology models | 5 | infection timeline, clonal selection, affinity maturation, vaccination, tolerance |
 | Whole systems | 6 | glucose–insulin, immunity, clotting, neuromuscular junction, plant water, fish osmoregulation |
 | Patient cases | 14 | Doctor Mode: order tests, diagnose, prescribe, see the outcome |
-| Presets | 34 | ready-made scenes |
-| Challenges / quizzes / achievements | 155 / 82 / 34 | with XP and 15 skill trees |
-| Accuracy checks | 171 | run from the interface or `npm test` |
+| Presets | 54 | ready-made scenes |
+| Challenges / quizzes / achievements | 199 / 108 / 34 | with XP and 15 skill trees |
+| Accuracy checks | 180 | run from the interface or `npm test` |
 
 ### Physics
 
