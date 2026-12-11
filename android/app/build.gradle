@@ -29,5 +29,9 @@ android {
 }
 
 dependencies {
+    // Align every transitive kotlin-stdlib* module to one version. Since Kotlin 1.8 the
+    // -jdk7/-jdk8 artifacts are merged into kotlin-stdlib, which resolves the duplicate
+    // kotlin.collections.jdk8 class that AppCompat's transitive deps would otherwise bring.
+    implementation platform('org.jetbrains.kotlin:kotlin-bom:1.9.24')
     implementation 'androidx.appcompat:appcompat:1.7.0'
 }
