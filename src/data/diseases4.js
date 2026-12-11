@@ -74,6 +74,11 @@ export const GENETIC4 = [
     timeline: 'Café-au-lait spots from birth; neurofibromas and complications accumulate through life.',
     symptoms: 'Café-au-lait macules, cutaneous neurofibromas, Lisch nodules, optic glioma, scoliosis, learning difficulty.',
     src: 'robbins',
+    labs: () => [
+      L('NF1 genetic test', 'pathogenic variant', '', 'wild-type', 'robbins'),
+      L('Café-au-lait macules (>5 mm)', 8, 'count', '≥6 is a criterion', 'robbins'),
+      L('Slit-lamp Lisch nodules', 'present', '', 'absent', 'robbins'),
+    ],
   }),
   d('galactosemia', 'Classic galactosaemia', 'Genetic', {
     gene: 'GALT (chr 9p13.3)', inherit: 'autosomal recessive',
@@ -145,6 +150,11 @@ export const INFECTIOUS4 = [
     timeline: 'Incubation 3–21 days; spasms worsen for a week then slowly settle over weeks.',
     symptoms: 'Trismus (lockjaw), risus sardonicus, opisthotonus, painful generalised spasms, autonomic instability.',
     src: 'cdc',
+    labs: () => [
+      L('Spatula test', 'positive (reflex spasm)', '', 'negative', 'cdc', 'touching the pharynx provokes a bite'),
+      L('Serum anti-tetanus antibody', 0.01, 'IU/mL', '>0.1 protective', 'who'),
+      L('Wound culture (C. tetani)', 'often negative', '', 'no growth', 'murray', 'the diagnosis is clinical'),
+    ],
   }),
   d('pertussis', 'Whooping cough (pertussis)', 'Infectious', {
     pathogen: 'Bordetella pertussis',
@@ -183,6 +193,11 @@ export const INFECTIOUS4 = [
     timeline: 'Incubation ~10 days; prodrome, then rash spreading head-to-toe, clearing over a week.',
     symptoms: 'Fever, cough, coryza, conjunctivitis, Koplik spots, maculopapular rash; pneumonia and encephalitis as complications.',
     src: 'who',
+    labs: () => [
+      L('Measles-specific IgM', 'positive', '', 'negative', 'who'),
+      L('Measles RNA (RT-PCR)', 'detected', '', 'not detected', 'who'),
+      L('Lymphocyte count', 1.1, '×10⁹/L', '1–4', 'tietz', 'transient leukopenia'),
+    ],
   }),
   d('rabies', 'Rabies', 'Infectious', {
     pathogen: 'Rabies virus (lyssavirus, rhabdovirus)',
@@ -192,6 +207,11 @@ export const INFECTIOUS4 = [
     timeline: 'Incubation weeks to months; once symptomatic, death within days.',
     symptoms: 'Prodromal paraesthesia at the bite, then hydrophobia, aerophobia, agitation, paralysis, coma.',
     src: 'who',
+    labs: () => [
+      L('Saliva RT-PCR', 'positive', '', 'negative', 'who'),
+      L('Nuchal skin biopsy (DFA)', 'rabies antigen present', '', 'absent', 'who'),
+      L('CSF', 'lymphocytic pleocytosis', '', 'normal', 'tietz'),
+    ],
   }),
   d('hepb', 'Hepatitis B', 'Infectious', {
     pathogen: 'Hepatitis B virus (hepadnavirus, DNA)',
@@ -229,6 +249,11 @@ export const INFECTIOUS4 = [
     timeline: 'Very slow — incubation of years; nerve damage accumulates over decades.',
     symptoms: 'Hypopigmented anaesthetic skin patches, thickened nerves, loss of sensation, deformity.',
     src: 'murray',
+    labs: () => [
+      L('Slit-skin smear (AFB)', 'acid-fast bacilli seen', '', 'none', 'murray'),
+      L('Bacterial index', 4, '+ (0–6)', '0', 'who', 'high at the lepromatous end'),
+      L('Skin biopsy', 'granuloma / foamy macrophages', '', 'normal', 'murray'),
+    ],
   }),
 ];
 
@@ -531,6 +556,11 @@ export const NEURO4 = [
     timeline: 'Attacks last 4–72 hours; frequency varies from rare to chronic (>15 days/month).',
     symptoms: 'Throbbing unilateral headache, nausea, photophobia, phonophobia, sometimes visual aura.',
     src: 'kandel',
+    labs: () => [
+      L('Neurological examination', 'normal between attacks', '', 'normal', 'kandel'),
+      L('MRI brain', 'normal', '', 'normal', 'kandel', 'done to exclude secondary causes'),
+      L('Headache frequency', 8, 'days/month', '0', 'kandel', '≥15 defines chronic migraine'),
+    ],
   }),
   d('schizophrenia', 'Schizophrenia', 'Neurological', {
     cause: 'A polygenic disorder with environmental contributions; onset in late adolescence/early adulthood.',
@@ -539,6 +569,11 @@ export const NEURO4 = [
     timeline: 'Prodrome over months, then episodes of psychosis with chronic functional decline.',
     symptoms: 'Positive (hallucinations, delusions), negative (flat affect, withdrawal) and cognitive symptoms.',
     src: 'kandel',
+    labs: () => [
+      L('Structural MRI', 'enlarged ventricles (group finding)', '', 'normal', 'kandel'),
+      L('Urine drug screen', 'negative', '', 'negative', 'tietz', 'excludes substance-induced psychosis'),
+      L('TSH / B12 / HIV', 'normal', '', 'normal', 'tietz', 'rule out organic causes'),
+    ],
   }),
 ];
 
@@ -614,6 +649,11 @@ export const PLANT_FISH4 = [
     timeline: 'From infection to a destroyed field in 1–2 weeks under humid conditions.',
     symptoms: 'Dark blotches on leaves and stems, white mould, rotting tubers.',
     src: 'agrios',
+    labs: () => [
+      L('Leaf area affected', 60, '%', '0', 'agrios'),
+      L('Microscopy', 'lemon-shaped sporangia', '', 'none', 'agrios'),
+      L('Lateral flow test', 'Phytophthora positive', '', 'negative', 'agrios'),
+    ],
   }),
   d('wheatrust', 'Wheat stem rust', 'Plant & fish', {
     pathogen: 'Puccinia graminis (fungus)',
@@ -623,6 +663,11 @@ export const PLANT_FISH4 = [
     timeline: 'Pustules appear 1–2 weeks after infection; epidemics build over a season.',
     symptoms: 'Rust pustules, weakened stems that lodge, shrivelled grain, yield loss.',
     src: 'agrios',
+    labs: () => [
+      L('Pustule density', 'high (urediniospores)', '', 'none', 'agrios'),
+      L('Spore microscopy', 'rust-coloured urediniospores', '', 'none', 'agrios'),
+      L('Grain yield loss', 50, '%', '0', 'agrios'),
+    ],
   }),
   d('fireblight', 'Fire blight', 'Plant & fish', {
     pathogen: 'Erwinia amylovora (Gram-negative bacterium)',
@@ -632,6 +677,11 @@ export const PLANT_FISH4 = [
     timeline: 'Blossoms to blighted branches within 1–2 weeks in warm, wet spring weather.',
     symptoms: 'Wilting blackened shoots, bacterial ooze, cankers on branches.',
     src: 'agrios',
+    labs: () => [
+      L('Ooze streaming test', 'positive', '', 'negative', 'agrios', 'bacteria stream from cut tissue in water'),
+      L('Lab culture', 'E. amylovora', '', 'no growth', 'agrios'),
+      L('Affected shoots', 'blackened, crook-shaped', '', 'healthy', 'agrios'),
+    ],
   }),
   d('fishich', 'White spot disease (Ich)', 'Plant & fish', {
     pathogen: 'Ichthyophthirius multifiliis (ciliate protozoan)',
@@ -641,6 +691,11 @@ export const PLANT_FISH4 = [
     timeline: 'Life cycle of days to weeks, faster in warm water; lethal if gills are heavily infested.',
     symptoms: 'White spots like salt grains, flashing/rubbing, rapid gill movement, lethargy.',
     src: 'noga',
+    labs: () => [
+      L('Skin scrape microscopy', 'ciliate with horseshoe nucleus', '', 'none', 'noga'),
+      L('Water temperature', 26, '°C', 'species-specific', 'noga', 'warmth speeds the life cycle'),
+      L('Gill involvement', 'trophonts present', '', 'none', 'noga'),
+    ],
   }),
   d('columnaris', 'Columnaris disease', 'Plant & fish', {
     pathogen: 'Flavobacterium columnare (Gram-negative bacterium)',
@@ -650,6 +705,11 @@ export const PLANT_FISH4 = [
     timeline: 'Acute cases kill within days; gill involvement is rapidly fatal.',
     symptoms: '"Saddleback" lesions, frayed fins, pale gills, rapid breathing.',
     src: 'noga',
+    labs: () => [
+      L('Wet-mount microscopy', 'long thin gliding rods in "haystacks"', '', 'none', 'noga'),
+      L('Water temperature', 28, '°C', '<20 slows it', 'noga'),
+      L('Culture (Flavobacterium)', 'yellow rhizoid colonies', '', 'no growth', 'noga'),
+    ],
   }),
 ];
 
