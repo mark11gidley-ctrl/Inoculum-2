@@ -9,17 +9,27 @@ const TABS = [
 ];
 const GROUP_ORDER = { human: 0, mammal: 1, bird: 2, reptile: 3, amphib: 4, fish: 5, plant: 6, animal: 7, microbe: 8 };
 const GROUP_NAME = { human: 'Human', mammal: 'Other mammals', bird: 'Birds', reptile: 'Reptiles', amphib: 'Amphibians', fish: 'Fish', plant: 'Plant', animal: 'Invertebrates & other animals', microbe: 'Microbes & viruses' };
-// Quick group filters for the cell tab (411 cells) — a chip row that narrows the list fast.
-const CELL_FILTERS = [
-  { id: 'all', label: 'All', test: () => true },
-  { id: 'human', label: 'Human', test: (c) => c.group === 'human' },
-  { id: 'animal', label: 'Animals', test: (c) => ['mammal', 'bird', 'reptile', 'amphib', 'fish', 'animal'].includes(c.group) },
-  { id: 'plant', label: 'Plants', test: (c) => c.group === 'plant' },
-  { id: 'microbe', label: 'Microbes', test: (c) => c.group === 'microbe' && c.kingdomName !== 'virus' },
-  { id: 'virus', label: 'Viruses', test: (c) => c.kingdomName === 'virus' },
-  { id: 'lines', label: 'Cell lines', test: (c) => /Cell line/i.test(c.cat) },
-  { id: 'immune', label: 'Immune', test: (c) => c.cat === 'Immune' },
-  { id: 'neuro', label: 'Neural', test: (c) => c.cat === 'Nervous' || c.cat === 'Sensory' },
+// Species tabs for the cell tab — a scrollable strip of taxonomic groups that narrows the
+// list fast. Each tab carries an icon and is counted live. Taxonomy comes from the cell's
+// `group` (for animals) and `kingdomName` (for microbes), so every cell lands in exactly one.
+const SPECIES_TABS = [
+  { id: 'all', label: 'All', icon: '✳', test: () => true },
+  { id: 'human', label: 'Human', icon: '🧍', test: (c) => c.group === 'human' },
+  { id: 'mammal', label: 'Mammals', icon: '🐾', test: (c) => c.group === 'mammal' },
+  { id: 'bird', label: 'Birds', icon: '🐦', test: (c) => c.group === 'bird' },
+  { id: 'reptile', label: 'Reptiles', icon: '🦎', test: (c) => c.group === 'reptile' },
+  { id: 'amphib', label: 'Amphibians', icon: '🐸', test: (c) => c.group === 'amphib' || c.group === 'amphibian' },
+  { id: 'fish', label: 'Fish', icon: '🐟', test: (c) => c.group === 'fish' },
+  { id: 'invert', label: 'Invertebrates', icon: '🦑', test: (c) => c.group === 'animal' },
+  { id: 'plant', label: 'Plants', icon: '🌿', test: (c) => c.kingdomName === 'plant' },
+  { id: 'fungus', label: 'Fungi', icon: '🍄', test: (c) => c.kingdomName === 'fungus' },
+  { id: 'bacteria', label: 'Bacteria', icon: '🦠', test: (c) => c.kingdomName === 'bacteria' },
+  { id: 'protist', label: 'Protists', icon: '🫧', test: (c) => c.kingdomName === 'protist' },
+  { id: 'archaea', label: 'Archaea', icon: '🌋', test: (c) => c.kingdomName === 'archaea' },
+  { id: 'virus', label: 'Viruses', icon: '🧬', test: (c) => c.kingdomName === 'virus' },
+  { id: 'lines', label: 'Cell lines', icon: '🧪', test: (c) => /Cell line/i.test(c.cat) },
+  { id: 'immune', label: 'Immune', icon: '🛡', test: (c) => c.cat === 'Immune' },
+  { id: 'neuro', label: 'Neural', icon: '⚡', test: (c) => c.cat === 'Nervous' || c.cat === 'Sensory' },
 ];
 let cellFilter = 'all';
 
@@ -61,12 +71,15 @@ function render() {
   chipHost.innerHTML = '';
   if (current === 'cells') {
     chipHost.style.display = 'flex';
-    for (const f of CELL_FILTERS) {
+    chipHost.className = 'species-strip';
+    for (const f of SPECIES_TABS) {
       const n = f.id === 'all' ? items.length : items.filter((i) => f.test(app.reg.cell(i.id))).length;
       if (f.id !== 'all' && !n) continue;
-      chipHost.append(h('button', { class: 'fchip' + (cellFilter === f.id ? ' on' : ''), onclick: () => { cellFilter = f.id; render(); } }, `${f.label} ${f.id === 'all' ? '' : n}`));
+      const on = cellFilter === f.id;
+      chipHost.append(h('button', { class: 'spectab' + (on ? ' on' : ''), title: `${f.label} — ${n} cell${n === 1 ? '' : 's'}`, onclick: () => { cellFilter = f.id; render(); } },
+        h('span', { class: 'ico' }, f.icon), h('span', { class: 'lab' }, f.label), h('span', { class: 'cnt' }, String(n))));
     }
-    const ff = CELL_FILTERS.find((f) => f.id === cellFilter);
+    const ff = SPECIES_TABS.find((f) => f.id === cellFilter);
     if (ff && ff.id !== 'all') items = items.filter((i) => ff.test(app.reg.cell(i.id)));
   } else chipHost.style.display = 'none';
   if (q) items = items.filter((i) => (i.name + ' ' + (i.sub || '') + ' ' + i.cat).toLowerCase().includes(q));
