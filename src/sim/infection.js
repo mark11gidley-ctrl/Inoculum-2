@@ -33,7 +33,7 @@ export class InfectionEngine {
     if (L.temp > 60) return kill(c, 'necrosis', w, 'Heat-inactivated (capsid proteins denatured)');
     const ab = w.immune.memory[type.id] ? w.immune.antibody : 0;
     if (ab > 0 && rng() < dt * ab * 2e-3) return kill(c, 'apoptosis', w, 'Neutralised by antibodies');
-    if (!inf) return;
+    if (!inf || !inf.host) return;
     let best = null, bd = 220 * 220;
     w.query(c.x, c.y, 220, (o) => {
       if (!o.alive || o === c || !inf.host.includes(o.type) || o.infections.length || (o.flags.noReceptor && o.flags.noReceptor.includes(inf.receptor))) return;

@@ -5,6 +5,9 @@ import { mammal } from './cells_human.js';
 
 const animal = (id, d) => mammal(id, d);
 const PLANT_T = ['cellulose-wall', 'tubulin', 'actin', 'DNA', 'RNApolII', 'mito', 'chloroplast', 'H-ATPase', 'membrane-lipid', 'protein'];
+// Entries may give phys.temp as a single °C optimum; the simulation wants a range.
+const tempRange = (t, fb) => (typeof t === 'number' ? { opt: t, max: t + 6 } : t || fb);
+
 export function plant(id, d) {
   const p = d.phys || {};
   return {
@@ -28,7 +31,7 @@ export function bacterium(id, d) {
     phys: {
       vmFixed: p.vmFixed ?? -140, vm: V(p.vmFixed ?? -140, 'mV', [-170, -100], 'phillips', 'membrane-potential part of the proton motive force'),
       mito: false, anaerobic: p.anaerobic ?? 0.9, atp: V(3, 'mM', [1, 10], 'bionumbers'), atpTau: 20, altFuel: 0,
-      osmo: { b: 0.3, wall: true, in0: p.in0 ?? 500, wallMax: 1.05, tau: 1 }, temp: p.temp || { opt: 37, max: 50 },
+      osmo: { b: 0.3, wall: true, in0: p.in0 ?? 500, wallMax: 1.05, tau: 1 }, temp: tempRange(p.temp, { opt: 37, max: 50 }),
       growth: p.growth, mutRates: p.mutRates, mutFold: p.mutFold, lifespan: null, speed: p.speed || V(0, 'µm/s', null, 'sim'), pHrange: p.pHrange || [4, 9.5],
       intracellularDur: p.intracellularDur, ...p.extra,
     },
@@ -44,7 +47,7 @@ export function eukMicrobe(id, d) {
     phys: {
       vmFixed: p.vmFixed ?? -120, vm: p.vm || V(p.vmFixed ?? -120, 'mV', null, 'alberts'),
       mito: true, atp: V(2, 'mM', [1, 5], 'bionumbers'), altFuel: p.altFuel ?? 0.2, glyCap: 0.6, photo: p.photo,
-      osmo: { b: 0.3, wall: !!p.wall, in0: p.in0 ?? 300, lyse: 1.9, wallMax: 1.04, tau: 30 }, temp: p.temp || { opt: 30, max: 40 },
+      osmo: { b: 0.3, wall: !!p.wall, in0: p.in0 ?? 300, lyse: 1.9, wallMax: 1.04, tau: 30 }, temp: tempRange(p.temp, { opt: 30, max: 40 }),
       growth: p.growth, mutRates: p.mutRates, infect: p.infect, halfLife: p.halfLife, lifespan: null, speed: p.speed || V(0, 'µm/s', null, 'sim'), pHrange: p.pHrange || [4, 9],
       ...p.extra,
     },

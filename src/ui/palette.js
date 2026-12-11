@@ -29,12 +29,15 @@ export function initPalette() {
 }
 export function setTab(id) { current = id; render(); }
 
+// Fungi are built with the microbe constructor but belong with plants and algae in the palette.
+const grp = (c) => (c.kingdomName === 'fungus' ? 'fungus' : c.group);
+
 function cellItems() {
   const reg = app.reg;
   const items = reg.cells.map((c) => ({
     id: c.id, name: c.name, sub: `${fmtNum(c.size.value)} µm · ${c.cat}`,
-    section: SECTION_OF[c.group] || 'Other', cat: `${GROUP_NAME[c.group] || c.group} — ${c.cat}`,
-    order: (SECTION_ORDER[SECTION_OF[c.group] || 'Other'] ?? 4) * 10000 + (GROUP_ORDER[c.group] ?? 9) * 100,
+    section: SECTION_OF[grp(c)] || 'Other', cat: `${GROUP_NAME[grp(c)] || grp(c)} — ${c.cat}`,
+    order: (SECTION_ORDER[SECTION_OF[grp(c)] || 'Other'] ?? 4) * 10000 + (GROUP_ORDER[grp(c)] ?? 9) * 100,
     icon: (cv) => drawCellIcon(cv, c), badges: [c.simplified && 'simp', c.uncertain && 'unc'].filter(Boolean),
     tip: () => `<b>${esc(c.name)}</b><div>${esc(c.func || '')}</div>${vTipHTML(c.size)}`,
     drag: { kind: 'cell', id: c.id }, activate: () => app.emit('tool', { kind: 'cell', id: c.id }), locked: !app.isUnlocked('cell', c.id),

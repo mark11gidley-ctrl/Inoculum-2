@@ -974,6 +974,26 @@ check('Cells clear a drug from the medium around them', 'liver cells faster than
   return [liver < fibro && fibro < empty && pull > 1, 'hepatocytes took ' + f(pull, 1) + '% of the drug in 6 h, more than fibroblasts (' + f((1 - fibro / empty) * 100, 1) + '%)'];
 });
 
+
+// ---------- data integrity across the whole catalogue ----------
+check('Every cell type has a usable temperature range', 'all phys.temp are {opt, max} objects', (reg) => {
+  const bad = reg.cells.filter((c) => { const t = c.phys.temp; return !t || typeof t !== 'object' || !isFinite(t.opt) || !isFinite(t.max); }).map((c) => c.id);
+  return [bad.length === 0, bad.length ? bad.slice(0, 5).join(', ') : reg.cells.length + ' types'];
+});
+check('Every virus names host cell types that exist', 'no dangling host ids', (reg) => {
+  const ids = new Set(reg.cells.map((c) => c.id)), bad = [];
+  for (const c of reg.cells) for (const h of (c.phys.infect && c.phys.infect.host) || []) if (!ids.has(h)) bad.push(c.id + ' → ' + h);
+  return [bad.length === 0, bad.length ? bad.slice(0, 5).join(', ') : 'all hosts resolve'];
+});
+check('Every cell type stays on the dish for 20 s', 'no NaN positions or radii', (reg) => {
+  const bad = [];
+  for (const t of reg.cells) {
+    const w = sim(reg, (w) => { w.spawn(t.id, 800, 800); w.spawn(t.id, 806, 800); }, 20);
+    if (w.cells.some((c) => !isFinite(c.x) || !isFinite(c.y) || !isFinite(c.r))) bad.push(t.id);
+  }
+  return [bad.length === 0, bad.length ? bad.slice(0, 5).join(', ') : reg.cells.length + ' types stable'];
+});
+
 export function runAccuracyChecks(reg) {
   return CHECKS.map((c) => {
     try { const [pass, got] = c.fn(reg); return { name: c.name, expected: c.expected, got, pass: !!pass }; }
