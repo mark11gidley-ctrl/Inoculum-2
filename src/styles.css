@@ -105,8 +105,8 @@ input[type='range'] { accent-color: var(--accent); width: 100%; }
 #paletteSearch { margin: 5px 11px 9px; }
 
 /* ---- group-by toggle + species tab strip (cells tab) ---- */
-#paletteGroup.group-toggle { display: flex; align-items: center; gap: 7px; padding: 2px 11px 9px; }
-.group-toggle .gt-lab { font-size: 9.5px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--faint); margin-right: 2px; }
+#paletteGroup.group-toggle { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding: 2px 11px 9px; }
+.group-toggle .gt-lab { font-size: 9.5px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--faint); margin-right: 2px; white-space: nowrap; width: 100%; }
 .gt-btn { font-size: 11px; padding: 4px 12px; border-radius: 20px; border: 1px solid var(--line); background: var(--panel2); color: var(--muted); cursor: pointer; transition: all 0.15s; line-height: 1.2; }
 .gt-btn:hover { color: var(--text); border-color: var(--line2); background: var(--panel3); }
 .gt-btn.on { background: var(--grad-accent); color: var(--on-accent); border-color: transparent; font-weight: 650; box-shadow: var(--glow-accent); }

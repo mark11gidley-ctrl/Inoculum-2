@@ -68,7 +68,15 @@ const USE_ORDER = {
   'Plant tissues': 11, 'Other animal tissues': 12, 'Microbes & viruses': 13, 'Lab & model systems': 14, 'Other': 15,
 };
 const useSecOf = (c) => USE_SECTION[c.cat] || 'Other';
-// Grouping axis for the cell list: by organism ('species', the default) or by function ('use').
+// The raw `cat` field has a few near-duplicate spellings; fold them so the by-category
+// view shows one clean section per real category.
+const CAT_CANON = {
+  Fungus: 'Fungi', Protist: 'Protists', Virus: 'Viruses', 'Cell line': 'Cell lines',
+  'Skin & epithelia': 'Skin', 'Connective & bone': 'Connective',
+};
+const catOf = (c) => CAT_CANON[c.cat] || c.cat || 'Other';
+// Grouping axis for the cell list: by organism ('species', default), by functional system
+// ('use'), or by the cell's own fine-grained category ('cat').
 let groupMode = 'species';
 
 let current = 'cells';
@@ -88,20 +96,25 @@ export function initPalette() {
 export function setTab(id) { current = id; render(); }
 
 // Fungi are built with the microbe constructor but belong with plants and algae in the palette.
-const grp = (c) => (c.kingdomName === 'fungus' ? 'fungus' : c.group);
+// `amphibian` is normalised to the `amphib` key the group tables use.
+const grp = (c) => (c.kingdomName === 'fungus' ? 'fungus' : c.group === 'amphibian' ? 'amphib' : c.group);
 
 function cellItems() {
   const reg = app.reg;
-  const byUse = groupMode === 'use';
+  const byUse = groupMode === 'use', byCat = groupMode === 'cat';
+  // For the by-category view, order sections alphabetically by category name.
+  const catOrder = byCat ? (() => { const m = {}; [...new Set(reg.cells.map(catOf))].sort((a, b) => a.localeCompare(b)).forEach((c, i) => { m[c] = i; }); return m; })() : null;
+  const sectionOf = (c) => byUse ? useSecOf(c) : byCat ? catOf(c) : (SECTION_OF[grp(c)] || 'Other');
+  const catHeadOf = (c) => byUse ? `${useSecOf(c)} — ${GROUP_NAME[grp(c)] || grp(c)}`
+    : byCat ? `${catOf(c)} — ${GROUP_NAME[grp(c)] || grp(c)}`
+    : `${GROUP_NAME[grp(c)] || grp(c)} — ${c.cat}`;
+  const orderOf = (c) => byUse ? (USE_ORDER[useSecOf(c)] ?? 14) * 10000 + (GROUP_ORDER[grp(c)] ?? 9) * 100
+    : byCat ? (catOrder[catOf(c)] ?? 99) * 10000 + (GROUP_ORDER[grp(c)] ?? 9) * 100
+    : (SECTION_ORDER[SECTION_OF[grp(c)] || 'Other'] ?? 4) * 10000 + (GROUP_ORDER[grp(c)] ?? 9) * 100;
   const items = reg.cells.map((c) => ({
     id: c.id, name: c.name, sub: `${fmtNum(c.size.value)} µm · ${c.cat}`,
-    // Species grouping: section = kind of life, header = organism group — organ.
-    // Use grouping: section = functional system, header = system — organism group.
-    section: byUse ? useSecOf(c) : (SECTION_OF[grp(c)] || 'Other'),
-    cat: byUse ? `${useSecOf(c)} — ${GROUP_NAME[grp(c)] || grp(c)}` : `${GROUP_NAME[grp(c)] || grp(c)} — ${c.cat}`,
-    order: byUse
-      ? (USE_ORDER[useSecOf(c)] ?? 14) * 10000 + (GROUP_ORDER[grp(c)] ?? 9) * 100
-      : (SECTION_ORDER[SECTION_OF[grp(c)] || 'Other'] ?? 4) * 10000 + (GROUP_ORDER[grp(c)] ?? 9) * 100,
+    // Species: section = kind of life. Use: section = functional system. Category: the cell's own cat.
+    section: sectionOf(c), cat: catHeadOf(c), order: orderOf(c),
     icon: (cv) => drawCellIcon(cv, c), badges: [c.simplified && 'simp', c.uncertain && 'unc'].filter(Boolean),
     tip: () => `<b>${esc(c.name)}</b><div>${esc(c.func || '')}</div>${vTipHTML(c.size)}`,
     drag: { kind: 'cell', id: c.id }, activate: () => app.emit('tool', { kind: 'cell', id: c.id }), locked: !app.isUnlocked('cell', c.id),
@@ -125,7 +138,7 @@ function render() {
     groupHost.style.display = 'flex';
     groupHost.className = 'group-toggle';
     groupHost.append(h('span', { class: 'gt-lab' }, 'Group by'));
-    for (const g of [{ id: 'species', label: '🧬 Species' }, { id: 'use', label: '⚙ Use' }]) {
+    for (const g of [{ id: 'species', label: '🧬 Species' }, { id: 'use', label: '⚙ Use' }, { id: 'cat', label: '🗂 Category' }]) {
       groupHost.append(h('button', { class: 'gt-btn' + (groupMode === g.id ? ' on' : ''), onclick: () => { groupMode = g.id; render(); } }, g.label));
     }
     chipHost.style.display = 'flex';
