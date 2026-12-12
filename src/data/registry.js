@@ -19,7 +19,7 @@ function normalizeCell(t) {
 }
 
 export function buildRegistry() {
-  const rawCells = [...HUMAN_CELLS, ...(extra.OTHER_CELLS || []), ...(extra.MORE_CELLS || []), ...(extra.MORE_CELLS2 || []), ...(extra.VERTEBRATE_CELLS || []), ...(extra.MORE_CELLS3 || []), ...(extra.HUMAN_CELLS2 || []), ...(extra.MAMMAL_BIRD_CELLS || []), ...(extra.HERP_FISH_CELLS || []), ...(extra.INVERT_CELLS || []), ...(extra.PLANT_CELLS2 || []), ...(extra.FUNGUS_PROTIST_CELLS || []), ...(extra.MICROBE_CELLS2 || []), ...(extra.EXTRA_CELLS2 || []), ...(extra.EXTRA_CELLS3 || []), ...(extra.MORE_CELLS4 || []), ...(extra.MORE_CELLS5 || [])].map(normalizeCell);
+  const rawCells = [...HUMAN_CELLS, ...(extra.OTHER_CELLS || []), ...(extra.MORE_CELLS || []), ...(extra.MORE_CELLS2 || []), ...(extra.VERTEBRATE_CELLS || []), ...(extra.MORE_CELLS3 || []), ...(extra.HUMAN_CELLS2 || []), ...(extra.MAMMAL_BIRD_CELLS || []), ...(extra.HERP_FISH_CELLS || []), ...(extra.INVERT_CELLS || []), ...(extra.PLANT_CELLS2 || []), ...(extra.FUNGUS_PROTIST_CELLS || []), ...(extra.MICROBE_CELLS2 || []), ...(extra.EXTRA_CELLS2 || []), ...(extra.EXTRA_CELLS3 || []), ...(extra.MORE_CELLS4 || []), ...(extra.MORE_CELLS5 || []), ...(extra.MORE_CELLS6 || [])].map(normalizeCell);
   // Two development lines were merged here. Both independently built some of the same cells,
   // diseases and medicines, under different ids. Drop exact id duplicates, then collapse
   // same-name duplicates (keeping the first — the canonical/older entry), so each real thing
