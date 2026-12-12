@@ -7,7 +7,6 @@ import { stepCaCell, gqDrive } from './signaling.js';
 
 const UNIT_S = { s: 1, min: 60, h: 3600, hours: 3600, days: 86400, day: 86400, years: 31557600, 'day in blood': 86400 };
 export const toSeconds = (v) => (v ? v.value * (UNIT_S[v.unit] || 86400) : Infinity);
-const KT = 1.38e-23 * 310;
 
 export function initCell(c, type, rng, opts = {}) {
   const P = type.phys;
@@ -490,10 +489,7 @@ function behave(c, type, world, L, fx, dt, Tf) {
   // cytoplasmic streaming: a visible internal churn in giant plant/algal and slime-mould cells
   if (B.includes('streaming')) c.stream = (c.stream || 0) + dt * ((type.phys.extra?.streaming?.value || 5) / 10);
   if (c.glow > 0) c.glow = Math.max(0, c.glow - dt * (world.visualSlow ? 1.5 : 4));
-  // Brownian motion for unattached small particles/cells (Stokes–Einstein)
-  if (!c.fixed && !c.bonded && Math.abs(c.vx) + Math.abs(c.vy) === 0) {
-    const Dm = KT / (6 * Math.PI * 1e-3 * Math.max(c.r, 0.02) * 1e-6) * 1e12; // µm²/s
-    const s = Math.sqrt(2 * Dm * dt);
-    c.x += s * rng.normal(); c.y += s * rng.normal();
-  }
+  // Brownian motion is applied once, in world.physics() via the sourced Stokes–Einstein
+  // diffusion (real medium viscosity, with the cluster/bond damping). It is NOT duplicated
+  // here — doing so double-counted the jitter and ignored viscous media.
 }

@@ -9,6 +9,7 @@
     "test": "node tests/run-accuracy.mjs",
     "build": "node scripts/build-single.mjs",
     "site": "node scripts/build-single.mjs && node scripts/build-site.mjs",
+    "android:sync": "node scripts/sync-android-asset.mjs",
     "preview": "vite preview"
   },
   "devDependencies": {

@@ -294,7 +294,12 @@ export class World {
         } else if (movable && this.physicsOn && this.adhesionOn && cp && cp.adhesion > 0.3 && !c.detached && c.alive && o.alive) {
           const ot = this.typeOf(o);
           if (ot && ot.group === ct.group && d < minD * 1.35) {
-            const pull = (d - minD) * 0.04 * cp.adhesion * (this.adhesionStrengthOf(ot) || 0.3);
+            // Differential adhesion (Steinberg; Foty & Steinberg 2005): cadherins bind
+            // homophilically, so like cells stick to like far more strongly than to
+            // unlike neighbours. The result is cell sorting — a mixed aggregate relaxes
+            // into tissues of one type, with the more cohesive type enveloped by the less.
+            const homotypic = o.type === c.type ? 1 : 0.3;
+            const pull = (d - minD) * 0.04 * cp.adhesion * (this.adhesionStrengthOf(ot) || 0.3) * homotypic;
             c.x -= (dx / d) * pull; c.y -= (dy / d) * pull;
           }
         }
