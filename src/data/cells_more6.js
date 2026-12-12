@@ -289,7 +289,7 @@ export const MORE_CELLS6 = [
     organelles: ['polarised growth projection', 'nucleus', 'vacuole', 'cell wall'],
     func: 'A haploid yeast cell that has sensed the mating pheromone of the opposite type; it arrests its cycle and grows a projection — a "shmoo" — toward its partner so the two can fuse into a diploid.',
     fact: 'Yeast cells find a mate by growing up the gradient of a pheromone, the same logic a nerve growth cone uses to find its target.',
-    phys: { wall: true, vmFixed: -180, lifespan: null, growth: { mu: 0.3 }, temp: { opt: 30, max: 39, min: 4 } },
+    phys: { wall: true, vmFixed: -180, lifespan: null, growth: { doubling: 100, Ks: 0.05, Tmin: 4, Topt: 30, Tmax: 39, pHopt: 5.5, pHwidth: 2.5 }, temp: { opt: 30, max: 39, min: 4 } },
     receptors: ['Ste2'], behaviors: ['mate', 'polarize'],
   }),
   eukMicrobe('aspergillusConidiophore', {
@@ -312,7 +312,7 @@ export const MORE_CELLS6 = [
     organelles: ['luciferase enzyme system', 'quorum-sensing autoinducer synthase', 'polar flagella'],
     func: 'A marine bacterium that lives in the light organ of the bobtail squid; only when its own signalling molecule builds up to a quorum does the whole population switch on luciferase and glow, camouflaging the squid against moonlight.',
     fact: 'Quorum sensing — bacteria "voting" with chemicals before acting together — was discovered in this glowing symbiont.',
-    phys: { anaerobic: 0.4, speed: V(25, 'µm/s', [10, 50], 'phillips'), growth: { mu: 0.5 }, pHrange: [6, 9], temp: { opt: 25, max: 35, min: 4 } },
+    phys: { anaerobic: 0.4, speed: V(25, 'µm/s', [10, 50], 'phillips'), growth: { doubling: 60, Ks: 0.04, Tmin: 4, Topt: 25, Tmax: 35, pHopt: 7.5, pHwidth: 2 }, pHrange: [6, 9], temp: { opt: 25, max: 35, min: 4 } },
     behaviors: ['swim', 'quorum', 'bioluminesce'], receptors: [],
   }),
   bacterium('cyanobacterium', {
@@ -322,7 +322,7 @@ export const MORE_CELLS6 = [
     organelles: ['thylakoid membranes with chlorophyll and phycobilisomes', 'carboxysomes', 'no nucleus'],
     func: 'A photosynthetic bacterium that fixes carbon and splits water to release oxygen, exactly as plants do. Ancestors of these cells oxygenated the early atmosphere and became the chloroplast.',
     fact: 'Cyanobacteria invented oxygen-releasing photosynthesis and, swallowed by an early eukaryote, became every chloroplast alive today.',
-    phys: { anaerobic: 0.1, photo: true, speed: V(0, 'µm/s', null, 'sim'), growth: { mu: 0.1 }, pHrange: [6, 10], temp: { opt: 30, max: 45, min: 5 }, extra: { photo: true } },
+    phys: { anaerobic: 0.1, photo: true, speed: V(0, 'µm/s', null, 'sim'), growth: { doubling: 600, Ks: 0.03, Tmin: 5, Topt: 30, Tmax: 45, pHopt: 8, pHwidth: 2.5, photo: true }, pHrange: [6, 10], temp: { opt: 30, max: 45, min: 5 }, extra: { photo: true } },
     behaviors: ['photosynthesize', 'grow'],
   }),
   bacterium('caulobacter', {
@@ -332,7 +332,7 @@ export const MORE_CELLS6 = [
     organelles: ['adhesive holdfast on a thin stalk', 'single polar flagellum on the swarmer', 'asymmetric division machinery'],
     func: 'Divides into two unlike daughters every cycle: a stationary stalked cell glued to a surface and a swimming swarmer that disperses. The textbook model of bacterial asymmetric division and the cell cycle.',
     fact: 'Its holdfast is one of the strongest biological glues known, bonding underwater with a force that would hold several cars per square centimetre.',
-    phys: { anaerobic: 0.2, speed: V(30, 'µm/s', [10, 60], 'phillips'), growth: { mu: 0.6 }, pHrange: [5, 9], temp: { opt: 30, max: 37, min: 10 } },
+    phys: { anaerobic: 0.2, speed: V(30, 'µm/s', [10, 60], 'phillips'), growth: { doubling: 90, Ks: 0.05, Tmin: 10, Topt: 30, Tmax: 37, pHopt: 7, pHwidth: 2 }, pHrange: [5, 9], temp: { opt: 30, max: 37, min: 10 } },
     behaviors: ['swim', 'adhere', 'divide'], receptors: [],
   }),
   bacterium('haloarchaeon', {
@@ -342,7 +342,7 @@ export const MORE_CELLS6 = [
     organelles: ['purple membrane patches of bacteriorhodopsin', 'gas vesicles', 'high internal potassium'],
     func: 'An archaeon that thrives in saturated brine, where it balances the osmotic pull of salt by stuffing its cytoplasm with potassium. When oxygen runs low it uses a light-driven proton pump, bacteriorhodopsin, to make ATP.',
     fact: 'Bacteriorhodopsin is the simplest light-to-energy machine in biology — a single protein that pumps protons when a photon hits its retinal, turning these cells\' brine ponds pink.',
-    phys: { anaerobic: 0.6, in0: 4000, speed: V(3, 'µm/s', [1, 8], 'phillips'), growth: { mu: 0.05 }, pHrange: [5.5, 8.5], temp: { opt: 42, max: 55, min: 20 }, extra: { photo: true } },
+    phys: { anaerobic: 0.6, in0: 4000, speed: V(3, 'µm/s', [1, 8], 'phillips'), growth: { doubling: 300, Ks: 0.05, Tmin: 20, Topt: 42, Tmax: 55, pHopt: 7, pHwidth: 2 }, pHrange: [5.5, 8.5], temp: { opt: 42, max: 55, min: 20 }, extra: { photo: true } },
     behaviors: ['swim', 'phototroph'],
   }),
   bacterium('thermococcus', {
@@ -352,7 +352,7 @@ export const MORE_CELLS6 = [
     organelles: ['heat-stable (thermostable) enzymes', 'reverse gyrase that positively supercoils DNA', 'archaellum'],
     func: 'An archaeon from deep-sea hydrothermal vents that grows best near boiling point; its reverse gyrase over-winds the DNA to keep it from melting, and its enzymes stay folded where ours would cook.',
     fact: 'The heat-proof DNA polymerases that make PCR possible came from relatives of these vent archaea — biology running at 100 °C.',
-    phys: { anaerobic: 1, speed: V(15, 'µm/s', [5, 40], 'phillips'), growth: { mu: 0.8 }, pHrange: [5, 9], temp: { opt: 95, max: 105, min: 60 } },
+    phys: { anaerobic: 1, speed: V(15, 'µm/s', [5, 40], 'phillips'), growth: { doubling: 40, Ks: 0.05, Tmin: 60, Topt: 95, Tmax: 105, pHopt: 7, pHwidth: 2 }, pHrange: [5, 9], temp: { opt: 95, max: 105, min: 60 } },
     behaviors: ['swim', 'grow'], receptors: [],
   }),
   // =====================================================================================

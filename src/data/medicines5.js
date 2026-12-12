@@ -13,6 +13,7 @@ export const MEDICINES5 = [
     dose: '25–50 mg orally once daily',
     pk: { thalf: 1.4, Vd: 14, ka: 1.0, F: 0.9, route: 'oral' },
     side: 'Hyperkalaemia, gynaecomastia, menstrual irregularity.',
+    resistance: 'No microbial resistance; diuretic effect is limited by high aldosterone states and by renal impairment.',
     effects: [{ target: 'MR', kind: 'antagonist', receptor: 'MR', ec50: 3e-8, n: 1, cls: 'mineralocorticoidAntagonist', kingdoms: ['animal'] }],
   }),
   m('hydrochlorothiazide', 'Hydrochlorothiazide', 'Cardiovascular', {
@@ -22,6 +23,7 @@ export const MEDICINES5 = [
     dose: '12.5–25 mg orally once daily',
     pk: { thalf: 10, Vd: 60, ka: 1.2, F: 0.7, route: 'oral' },
     side: 'Hypokalaemia, hyponatraemia, hyperuricaemia, hyperglycaemia, hypercalcaemia.',
+    resistance: 'No microbial resistance; efficacy falls at low GFR, where loop diuretics are needed instead.',
     effects: [{ target: 'NCC', kind: 'inhibitor', ec50: 1e-7, n: 1, cls: 'thiazide', kingdoms: ['animal'] }],
   }),
   m('rosuvastatin', 'Rosuvastatin', 'Cardiovascular', {
@@ -31,6 +33,7 @@ export const MEDICINES5 = [
     dose: '10–40 mg orally once daily',
     pk: { thalf: 19, Vd: 134, ka: 0.8, F: 0.2, route: 'oral' },
     side: 'Myalgia, rare rhabdomyolysis, transaminase rise, new-onset diabetes.',
+    resistance: 'No microbial resistance; LDL lowering is blunted by poor adherence and by compensatory upregulation of HMG-CoA reductase.',
     effects: [{ target: 'HMGCR', kind: 'inhibitor', ec50: 5e-9, n: 1, cls: 'statin', kingdoms: ['animal'] }],
   }),
   m('ticagrelor', 'Ticagrelor', 'Cardiovascular', {
@@ -40,6 +43,7 @@ export const MEDICINES5 = [
     dose: '90 mg orally twice daily with aspirin',
     pk: { thalf: 7, Vd: 88, ka: 1.5, F: 0.36, route: 'oral' },
     side: 'Bleeding, dyspnoea, ventricular pauses.',
+    resistance: 'No microbial resistance; antiplatelet effect is lost with missed doses given its reversible, short-acting binding.',
     effects: [{ target: 'P2Y12', kind: 'antagonist', receptor: 'P2Y12', ec50: 3e-8, n: 1, cls: 'p2y12Inhibitor', kingdoms: ['animal'] }],
   }),
   m('ezetimibe', 'Ezetimibe', 'Cardiovascular', {
@@ -49,6 +53,7 @@ export const MEDICINES5 = [
     dose: '10 mg orally once daily',
     pk: { thalf: 22, Vd: 40, ka: 0.9, F: 0.4, route: 'oral' },
     side: 'Generally well tolerated; myalgia and transaminase rise when combined with a statin.',
+    resistance: 'No microbial resistance; LDL lowering is partly offset by a compensatory rise in hepatic cholesterol synthesis.',
     effects: [{ target: 'NPC1L1', kind: 'inhibitor', ec50: 1e-7, n: 1, cls: 'cholesterolAbsorptionInhibitor', kingdoms: ['animal'] }],
   }),
   m('dabigatran', 'Dabigatran', 'Cardiovascular', {
@@ -58,6 +63,7 @@ export const MEDICINES5 = [
     dose: '150 mg orally twice daily',
     pk: { thalf: 13, Vd: 60, ka: 1.0, F: 0.065, route: 'oral' },
     side: 'Bleeding, dyspepsia; reversed by idarucizumab.',
+    resistance: 'No microbial resistance; anticoagulant effect is lost rapidly if doses are missed and is reduced by P-glycoprotein inducers.',
     effects: [{ target: 'thrombin', kind: 'inhibitor', ec50: 5e-9, n: 1, cls: 'doac', kingdoms: ['animal'] }],
   }),
   m('clonidine', 'Clonidine', 'Cardiovascular', {
@@ -67,6 +73,7 @@ export const MEDICINES5 = [
     dose: '50–100 µg orally twice daily',
     pk: { thalf: 12, Vd: 150, ka: 1.4, F: 0.75, route: 'oral' },
     side: 'Sedation, dry mouth, rebound hypertension on abrupt withdrawal.',
+    resistance: 'No microbial resistance; tolerance to the antihypertensive effect develops, and abrupt stopping causes rebound hypertension.',
     effects: [{ target: 'alpha2', kind: 'agonist', receptor: 'alpha2', ec50: 2e-8, n: 1, emax: 0.8, cls: 'alpha2Agonist', kingdoms: ['animal'] }],
   }),
   // ---------------------------------------------------------------- endocrine / metabolic
@@ -77,6 +84,7 @@ export const MEDICINES5 = [
     dose: '40–160 mg orally once or twice daily',
     pk: { thalf: 11, Vd: 25, ka: 1.0, F: 0.97, route: 'oral' },
     side: 'Hypoglycaemia, weight gain.',
+    resistance: 'No microbial resistance; secondary failure is common as β-cell function declines over years of type 2 diabetes.',
     effects: [{ target: 'SUR1', kind: 'blocker', ec50: 5e-8, n: 1, cls: 'sulfonylurea', kingdoms: ['animal'] }],
   }),
   m('pioglitazone', 'Pioglitazone', 'Endocrine', {
@@ -86,6 +94,7 @@ export const MEDICINES5 = [
     dose: '15–45 mg orally once daily',
     pk: { thalf: 7, Vd: 20, ka: 1.0, F: 0.8, route: 'oral' },
     side: 'Fluid retention and heart failure, weight gain, fracture risk, bladder-cancer concern.',
+    resistance: 'No microbial resistance; glucose-lowering wanes as β-cell reserve is lost.',
     effects: [{ target: 'PPARG', kind: 'agonist', receptor: 'PPARG', ec50: 5e-7, n: 1, emax: 1, cls: 'thiazolidinedione', kingdoms: ['animal'] }],
   }),
   m('finasteride', 'Finasteride', 'Endocrine', {
@@ -95,6 +104,7 @@ export const MEDICINES5 = [
     dose: '1 mg (hair) to 5 mg (prostate) orally once daily',
     pk: { thalf: 6, Vd: 76, ka: 1.0, F: 0.65, route: 'oral' },
     side: 'Reduced libido, erectile dysfunction, gynaecomastia; teratogenic to a male fetus.',
+    resistance: 'No microbial resistance; benefit plateaus and reverses within months of stopping as DHT returns.',
     effects: [{ target: '5AR', kind: 'inhibitor', ec50: 1e-8, n: 1, cls: 'fiveAlphaReductaseInhibitor', kingdoms: ['animal'] }],
   }),
   m('tamsulosin', 'Tamsulosin', 'Endocrine', {
@@ -104,6 +114,7 @@ export const MEDICINES5 = [
     dose: '0.4 mg orally once daily',
     pk: { thalf: 14, Vd: 16, ka: 1.0, F: 0.9, route: 'oral' },
     side: 'Postural hypotension, retrograde ejaculation, floppy-iris syndrome at cataract surgery.',
+    resistance: 'No microbial resistance; symptom relief may wane as prostatic enlargement progresses.',
     effects: [{ target: 'alpha1A', kind: 'antagonist', receptor: 'alpha1A', ec50: 5e-9, n: 1, cls: 'alpha1Blocker', kingdoms: ['animal'] }],
   }),
   m('allopurinol', 'Allopurinol', 'Metabolic', {
@@ -113,6 +124,7 @@ export const MEDICINES5 = [
     dose: '100–300 mg orally once daily, titrated to urate',
     pk: { thalf: 2, Vd: 30, ka: 1.5, F: 0.9, route: 'oral' },
     side: 'Rash, rare severe hypersensitivity (DRESS/SJS, HLA-B*58:01), acute gout flare on starting.',
+    resistance: 'No microbial resistance; urate control fails with poor adherence or continued high-purine intake.',
     effects: [{ target: 'XO', kind: 'inhibitor', ec50: 1e-6, n: 1, cls: 'xanthineOxidaseInhibitor', kingdoms: ['animal'] }],
   }),
   // ---------------------------------------------------------------- neuro / psych
@@ -123,6 +135,7 @@ export const MEDICINES5 = [
     dose: '300 mg orally daily, adjusted to levels',
     pk: { thalf: 22, Vd: 50, ka: 1.0, F: 0.9, route: 'oral' },
     side: 'Nystagmus, ataxia, gum hypertrophy, hirsutism; toxicity rises steeply once enzymes saturate.',
+    resistance: 'No microbial resistance; seizure control is lost through autoinduction of metabolism and non-linear kinetics.',
     effects: [{ target: 'NaV', kind: 'naBlock', ec50: 1e-5, n: 1, cls: 'antiepileptic', kingdoms: ['animal'] }],
   }),
   m('pregabalin', 'Pregabalin', 'Neurological', {
@@ -132,6 +145,7 @@ export const MEDICINES5 = [
     dose: '75–300 mg orally twice daily',
     pk: { thalf: 6, Vd: 40, ka: 1.8, F: 0.9, route: 'oral' },
     side: 'Sedation, dizziness, weight gain, dependence and misuse.',
+    resistance: 'No microbial resistance; analgesic tolerance can develop and seizures may escape control over time.',
     effects: [{ target: 'alpha2delta', kind: 'modulator', ec50: 1e-6, n: 1, cls: 'gabapentinoid', kingdoms: ['animal'] }],
   }),
   m('haloperidol', 'Haloperidol', 'Neurological', {
@@ -141,6 +155,7 @@ export const MEDICINES5 = [
     dose: '2–10 mg orally or IM, titrated',
     pk: { thalf: 20, Vd: 1300, ka: 1.0, F: 0.6, route: 'oral' },
     side: 'Extrapyramidal reactions, tardive dyskinesia, QT prolongation, neuroleptic malignant syndrome.',
+    resistance: 'No microbial resistance; some psychoses respond poorly (treatment-resistant), needing clozapine.',
     effects: [{ target: 'D2', kind: 'antagonist', receptor: 'D2', ec50: 1e-9, n: 1, cls: 'typicalAntipsychotic', kingdoms: ['animal'] }],
   }),
   m('lithium', 'Lithium carbonate', 'Neurological', {
@@ -150,6 +165,7 @@ export const MEDICINES5 = [
     dose: '400–1200 mg daily, adjusted to a narrow level',
     pk: { thalf: 24, Vd: 55, ka: 1.5, F: 1.0, route: 'oral' },
     side: 'Tremor, polyuria (nephrogenic diabetes insipidus), hypothyroidism; narrow toxic window.',
+    resistance: 'No microbial resistance; mood control is lost with poor adherence and with sodium shifts that alter lithium levels.',
     effects: [{ target: 'GSK3B', kind: 'inhibitor', ec50: 1e-3, n: 1, cls: 'moodStabiliser', kingdoms: ['animal'] }],
   }),
   m('baclofen', 'Baclofen', 'Neurological', {
@@ -159,6 +175,7 @@ export const MEDICINES5 = [
     dose: '5–20 mg orally three times daily',
     pk: { thalf: 4, Vd: 50, ka: 1.5, F: 0.9, route: 'oral' },
     side: 'Drowsiness, weakness; abrupt withdrawal can cause seizures, especially intrathecal.',
+    resistance: 'No microbial resistance; tolerance to the anti-spasticity effect develops, needing dose escalation.',
     effects: [{ target: 'GABAB', kind: 'agonist', receptor: 'GABAB', ec50: 1e-6, n: 1, emax: 0.9, cls: 'gabaBAgonist', kingdoms: ['animal'] }],
   }),
   // ---------------------------------------------------------------- immune / haematology
@@ -169,6 +186,7 @@ export const MEDICINES5 = [
     dose: '0.1 mg/kg/day orally, adjusted to trough levels',
     pk: { thalf: 12, Vd: 1200, ka: 1.0, F: 0.25, route: 'oral' },
     side: 'Nephrotoxicity, tremor, hyperglycaemia, hypertension, narrow therapeutic window.',
+    resistance: 'No microbial resistance; rejection can still occur (immunological escape) if trough levels fall too low.',
     effects: [{ target: 'calcineurin', kind: 'inhibitor', ec50: 1e-9, n: 1, cls: 'calcineurinInhibitor', kingdoms: ['animal'] }],
   }),
   m('azathioprine', 'Azathioprine', 'Immunosuppressants', {
@@ -178,6 +196,7 @@ export const MEDICINES5 = [
     dose: '1–3 mg/kg orally once daily',
     pk: { thalf: 5, Vd: 60, ka: 1.2, F: 0.5, route: 'oral' },
     side: 'Myelosuppression (severe in TPMT-deficient people), hepatotoxicity, infection and lymphoma risk.',
+    resistance: 'No microbial resistance; disease activity can escape control, needing a switch of agent.',
     effects: [{ target: 'purineSynthesis', kind: 'static', ec50: 1e-6, n: 1, cls: 'antimetabolite', kingdoms: ['animal'] }],
   }),
   m('filgrastim', 'Filgrastim (G-CSF)', 'Hematologic', {
@@ -187,6 +206,7 @@ export const MEDICINES5 = [
     dose: '5 µg/kg subcutaneously once daily',
     pk: { thalf: 3.5, Vd: 5, ka: 0.5, F: 0.6, route: 'sc' },
     side: 'Bone pain, splenic enlargement and rare rupture, rare capillary-leak syndrome.',
+    resistance: 'No microbial resistance; the neutrophil response is blunted when marrow reserve is exhausted.',
     effects: [{ target: 'GCSFR', kind: 'agonist', receptor: 'GCSFR', ec50: 1e-10, n: 1, emax: 1, cls: 'growthFactor', kingdoms: ['animal'] }],
   }),
 ];
