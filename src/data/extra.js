@@ -22,24 +22,28 @@ export { EXTRA_CELLS3 } from './cells_extra3.js';
 // ---- cells (junction/reproduction branch) ----
 export { MORE_CELLS4 } from './cells_more4.js';
 export { MORE_CELLS5 } from './cells_more5.js';
+export { MORE_CELLS6 } from './cells_more6.js';
 
 import { CHEMICALS as CHEM1 } from './chemicals.js';
 import { CHEMICALS2 } from './chemicals2.js';
 import { CHEMICALS3 } from './chemicals3.js';
 import { CHEMICALS4 } from './chemicals4.js';
-export const CHEMICALS = byId([...CHEM1, ...CHEMICALS2, ...CHEMICALS3, ...CHEMICALS4]);
+import { CHEMICALS5 } from './chemicals5.js';
+export const CHEMICALS = byId([...CHEM1, ...CHEMICALS2, ...CHEMICALS3, ...CHEMICALS4, ...CHEMICALS5]);
 
 import { MEDICINES as MED1 } from './medicines.js';
 import { MEDICINES2 } from './medicines2.js';
 import { MEDICINES3 } from './medicines3.js';
 import { MEDICINES4 } from './medicines4.js';
-export const MEDICINES = byId([...MED1, ...MEDICINES2, ...MEDICINES3, ...MEDICINES4]);
+import { MEDICINES5 } from './medicines5.js';
+export const MEDICINES = byId([...MED1, ...MEDICINES2, ...MEDICINES3, ...MEDICINES4, ...MEDICINES5]);
 
 import { DISEASES as DIS1 } from './diseases.js';
 import { DISEASES3 } from './diseases3.js';
 import { DISEASES4 } from './diseases4.js';
 import { DISEASES5 } from './diseases5.js';
-export const DISEASES = byId([...DIS1, ...DISEASES3, ...DISEASES4, ...DISEASES5]);
+import { DISEASES6 } from './diseases6.js';
+export const DISEASES = byId([...DIS1, ...DISEASES3, ...DISEASES4, ...DISEASES5, ...DISEASES6]);
 
 import { TOOLS as T1 } from './tools.js';
 import { TOOLS2 } from './tools2.js';
