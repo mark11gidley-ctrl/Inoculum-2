@@ -23,27 +23,31 @@ export { EXTRA_CELLS3 } from './cells_extra3.js';
 export { MORE_CELLS4 } from './cells_more4.js';
 export { MORE_CELLS5 } from './cells_more5.js';
 export { MORE_CELLS6 } from './cells_more6.js';
+export { MORE_CELLS7 } from './cells_more7.js';
 
 import { CHEMICALS as CHEM1 } from './chemicals.js';
 import { CHEMICALS2 } from './chemicals2.js';
 import { CHEMICALS3 } from './chemicals3.js';
 import { CHEMICALS4 } from './chemicals4.js';
 import { CHEMICALS5 } from './chemicals5.js';
-export const CHEMICALS = byId([...CHEM1, ...CHEMICALS2, ...CHEMICALS3, ...CHEMICALS4, ...CHEMICALS5]);
+import { CHEMICALS6 } from './chemicals6.js';
+export const CHEMICALS = byId([...CHEM1, ...CHEMICALS2, ...CHEMICALS3, ...CHEMICALS4, ...CHEMICALS5, ...CHEMICALS6]);
 
 import { MEDICINES as MED1 } from './medicines.js';
 import { MEDICINES2 } from './medicines2.js';
 import { MEDICINES3 } from './medicines3.js';
 import { MEDICINES4 } from './medicines4.js';
 import { MEDICINES5 } from './medicines5.js';
-export const MEDICINES = byId([...MED1, ...MEDICINES2, ...MEDICINES3, ...MEDICINES4, ...MEDICINES5]);
+import { MEDICINES6 } from './medicines6.js';
+export const MEDICINES = byId([...MED1, ...MEDICINES2, ...MEDICINES3, ...MEDICINES4, ...MEDICINES5, ...MEDICINES6]);
 
 import { DISEASES as DIS1 } from './diseases.js';
 import { DISEASES3 } from './diseases3.js';
 import { DISEASES4 } from './diseases4.js';
 import { DISEASES5 } from './diseases5.js';
 import { DISEASES6 } from './diseases6.js';
-export const DISEASES = byId([...DIS1, ...DISEASES3, ...DISEASES4, ...DISEASES5, ...DISEASES6]);
+import { DISEASES7 } from './diseases7.js';
+export const DISEASES = byId([...DIS1, ...DISEASES3, ...DISEASES4, ...DISEASES5, ...DISEASES6, ...DISEASES7]);
 
 import { TOOLS as T1 } from './tools.js';
 import { TOOLS2 } from './tools2.js';
@@ -56,7 +60,9 @@ import { SCENARIOS2 } from './scenarios2.js';
 import { SCENARIOS3 } from './scenarios3.js';
 import { SCENARIOS4 } from './scenarios4.js';
 import { SCENARIOS5 } from './scenarios5.js';
-export const SCENARIOS = [...SC1, ...SCENARIOS2, ...SCENARIOS3, ...SCENARIOS4, ...SCENARIOS5];
+import { SCENARIOS6 } from './scenarios6.js';
+export const SCENARIOS = [...SC1, ...SCENARIOS2, ...SCENARIOS3, ...SCENARIOS4, ...SCENARIOS5, ...SCENARIOS6];
 import { CASES as CA1 } from './cases.js';
 import { CASES2 } from './cases2.js';
-export const CASES = [...CA1, ...CASES2];
+import { CASES3 } from './cases3.js';
+export const CASES = [...CA1, ...CASES2, ...CASES3];
