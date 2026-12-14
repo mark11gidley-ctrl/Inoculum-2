@@ -142,6 +142,12 @@ input[type='range'] { accent-color: var(--accent); width: 100%; }
 .badge.simp { color: var(--warn); border-color: rgba(246, 173, 85, 0.4); }
 .badge.unc { color: #f8a; border-color: rgba(255, 136, 170, 0.4); }
 .badge.hyp { color: #c9f; border-color: rgba(204, 153, 255, 0.4); }
+/* Favourite / pin star on each palette row */
+.item .pin { flex: none; width: 22px; height: 22px; display: flex; align-items: center; justify-content: center; border: none; background: none; cursor: pointer; font-size: 14px; line-height: 1; color: var(--faint); opacity: 0; transition: opacity 0.14s, color 0.14s, transform 0.14s; border-radius: 6px; }
+.item:hover .pin, .item:focus-within .pin { opacity: 0.75; }
+.item .pin:hover { color: var(--warn); transform: scale(1.2); opacity: 1; }
+.item .pin.on { color: var(--warn); opacity: 1; }
+.sec-h.pinned { background: linear-gradient(90deg, rgba(246, 173, 85, 0.22), rgba(246, 173, 85, 0)); border-left-color: var(--warn); color: var(--warn); }
 
 /* ---- right column: inspector + graphs ---- */
 #inspector { padding: 14px 15px; overflow: auto; flex: 1 1 55%; border-bottom: 1px solid var(--line); }

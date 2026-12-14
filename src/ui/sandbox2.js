@@ -57,12 +57,13 @@ export function installSandbox2(app) {
 
   const H = app.toolHandlers;
   const cellAt = (x, y) => app.world.cellAt(x, y);
+  const used = (id) => app.visited?.add('sb2-' + id + '-used');
 
   H.clone = (x, y) => {
     const c = cellAt(x, y); if (!c) return;
     const type = reg.cell(c.type), off = (c.r || 5) * 2.2 + 6;
     const d = app.world.spawn(c.type, c.x + off, c.y, { flags: { ...c.flags }, mutations: c.mutations });
-    if (d) { d.vm = c.vm; d.atp = c.atp; app.world.burst(d.x, d.y, [0.4, 0.9, 0.8], 12, 24, 1.5); log(`Cloned ${type.name} #${c.id} → #${d.id}`, 'act'); toast(`Cloned ${type.name}`); }
+    if (d) { d.vm = c.vm; d.atp = c.atp; used('clone'); app.world.burst(d.x, d.y, [0.4, 0.9, 0.8], 12, 24, 1.5); log(`Cloned ${type.name} #${c.id} → #${d.id}`, 'act'); toast(`Cloned ${type.name}`); }
   };
 
   H.ruler = () => {};
@@ -84,7 +85,7 @@ export function installSandbox2(app) {
       ['Osmolarity', (e.osm | 0) + ' mOsm/L'],
       ['Temperature', (e.temp ?? e.m?.temp ?? 37).toFixed(0) + ' °C'],
     ];
-    app._sample = { x, y, t: app.world.time };
+    app._sample = { x, y, t: app.world.time }; used('sampler');
     toast(`PO₂ ${o2.toFixed(0)} mmHg · glucose ${glu.toFixed(1)} mM · pH ${e.pH.toFixed(2)}`);
     const body = h('div', {},
       h('table', { class: 'kv' }, ...rows.map(([k, v]) => h('tr', {}, h('td', {}, k), h('td', {}, v)))),
@@ -116,7 +117,7 @@ export function installSandbox2(app) {
       if (dose > 0.85) kill(c, 'apoptosis', app.world, 'Lethal radiation dose → DNA-damage apoptosis');
       n++;
     });
-    app.world.burst(x, y, [0.7, 0.8, 1], 24, o.r * 0.6, 2);
+    app.world.burst(x, y, [0.7, 0.8, 1], 24, o.r * 0.6, 2); used('uv');
     log(`Irradiated ${n} cell${n === 1 ? '' : 's'} (dose ${o.dose.toFixed(2)}, radius ${o.r | 0} µm)`, 'bad');
     toast(`Irradiated ${n} cell${n === 1 ? '' : 's'}`);
   };
@@ -130,7 +131,7 @@ export function installSandbox2(app) {
       const excitable = b.includes('fire') || b.includes('excitable') || b.includes('beat') || b.includes('pacemaker') || b.includes('contract') || b.includes('discharge');
       if (excitable) { c.vm = o.mv; c.stim = 1; n++; }
     });
-    app.world.burst(x, y, [1, 0.9, 0.3], 20, o.r * 0.6, 1.5);
+    app.world.burst(x, y, [1, 0.9, 0.3], 20, o.r * 0.6, 1.5); used('shock');
     log(n ? `Shocked ${n} excitable cell${n === 1 ? '' : 's'} — fired at once` : 'Shock delivered, but no excitable cells in reach', n ? 'act' : 'warn');
     toast(n ? `${n} cell${n === 1 ? '' : 's'} fired` : 'No excitable cells in reach');
   };
@@ -140,7 +141,7 @@ export function installSandbox2(app) {
   canvas.addEventListener('pointerup', () => {
     if (app._ruler && app.tool.sb2Id === 'ruler') {
       const r = app._ruler; const dist = Math.hypot(r.x2 - r.x1, r.y2 - r.y1);
-      if (dist > 2) { log(`Measured ${dist.toFixed(1)} µm`, 'act'); toast(`${dist.toFixed(1)} µm`); }
+      if (dist > 2) { used('ruler'); log(`Measured ${dist.toFixed(1)} µm`, 'act'); toast(`${dist.toFixed(1)} µm`); }
       // keep the last ruler on screen until the tool changes
       app._rulerLast = { ...r, dist };
     }
