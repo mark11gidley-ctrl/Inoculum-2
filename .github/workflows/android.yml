@@ -45,7 +45,14 @@ jobs:
       # at $ANDROID_SDK_ROOT, so Gradle finds it with no extra setup action.
       - name: Build debug APK
         working-directory: android
-        run: ./gradlew assembleDebug --no-daemon --stacktrace
+        # Maven Central sometimes answers 429 (Too Many Requests) to GitHub's shared runners.
+        # That's temporary, so wait a minute and try once more before failing the build.
+        run: |
+          ./gradlew assembleDebug --no-daemon --stacktrace || {
+            echo "Build failed, retrying once in 60s in case it was a temporary download error"
+            sleep 60
+            ./gradlew assembleDebug --no-daemon --stacktrace
+          }
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
