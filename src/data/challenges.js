@@ -8,6 +8,7 @@ import { CHALLENGES3, QUIZZES3 } from './challenges3.js';
 import { CHALLENGES4, QUIZZES4 } from './challenges4.js';
 import { CHALLENGES5, QUIZZES5 } from './challenges5.js';
 import { CHALLENGES6, QUIZZES6 } from './challenges6.js';
+import { CHALLENGES7, QUIZZES7 } from './challenges7.js';
 
 const CHALLENGES_CORE = [
   // --- microscopy ---
@@ -94,7 +95,7 @@ const CHALLENGES_CORE = [
   c('ch-ich', 'marine', 'Cold cure', 'Slow an ich outbreak by lowering the temperature.', (a) => a.disease?.has('ich') && a.world.env.temp < 15, 35),
 ];
 
-export const CHALLENGES = [...CHALLENGES_CORE, ...CHALLENGES2, ...CHALLENGES3, ...CHALLENGES4, ...CHALLENGES5, ...CHALLENGES6];
+export const CHALLENGES = [...CHALLENGES_CORE, ...CHALLENGES2, ...CHALLENGES3, ...CHALLENGES4, ...CHALLENGES5, ...CHALLENGES6, ...CHALLENGES7];
 
 const QUIZZES_CORE = [
   { skill: 'cellbio', q: 'A red blood cell is placed in distilled water. What happens?', opts: ['It shrinks', 'It bursts', 'Nothing changes', 'It divides'], a: 1, why: 'Water moves in down its osmotic gradient. The red cell has no wall, so it swells and lyses — haemolysis. It would shrink (crenate) in a hypertonic solution instead.' },
@@ -131,4 +132,4 @@ const QUIZZES_CORE = [
   { skill: 'microscopy', q: 'Closing the iris diaphragm:', opts: ['Increases contrast but lowers resolution', 'Increases both', 'Increases resolution only', 'Changes magnification'], a: 0, why: 'It narrows the illumination cone, which lowers the working numerical aperture: more contrast, less detail. Köhler illumination is the compromise.' },
 ];
 
-export const QUIZZES = [...QUIZZES_CORE, ...QUIZZES2, ...QUIZZES3, ...QUIZZES4, ...QUIZZES5, ...QUIZZES6];
+export const QUIZZES = [...QUIZZES_CORE, ...QUIZZES2, ...QUIZZES3, ...QUIZZES4, ...QUIZZES5, ...QUIZZES6, ...QUIZZES7];

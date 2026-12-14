@@ -220,17 +220,22 @@ function openExplorer(typeId) {
     center.append(box);
     explorer = new Explorer3D(box);
     const legend = h('div', { class: 'legend glass' });
+    const cutToggle = h('button', { class: 'btn', onclick: (e) => { explorer.cut = explorer.cut > 1 ? -0.1 : 5; e.currentTarget.classList.toggle('on', explorer.cut < 1); cutSlider.querySelector('input').value = explorer.cut > 1 ? '1.2' : explorer.cut; }, title: 'Toggle cutaway' }, '✂ Cutaway');
+    const cutSlider = slider('Cut depth', -1, 1.2, 0.02, 1.2, (v) => { explorer.cut = v >= 1.15 ? 5 : v; cutToggle.classList.toggle('on', explorer.cut < 1); });
     const ui = h('div', { class: 'ui' },
-      h('button', { class: 'btn', onclick: (e) => { explorer.cut = explorer.cut > 1 ? 0 : 5; e.currentTarget.classList.toggle('on', explorer.cut < 1); } , title: 'Cutaway' }, '✂ Cutaway'),
+      cutToggle,
+      cutSlider,
       h('button', { class: 'btn', onclick: (e) => { explorer.em ^= 1; e.currentTarget.classList.toggle('on', !!explorer.em); }, title: 'Electron microscope style' }, '⚫ EM style'),
+      h('button', { class: 'btn', onclick: (e) => { explorer.spin ^= 1; e.currentTarget.classList.toggle('on', !!explorer.spin); }, title: 'Auto-rotate' }, '🔄 Spin'),
       h('select', { onchange: (e) => (explorer.hl = +e.target.value), title: 'Highlight organelle' }, ...[['0', 'Highlight…'], ['2', 'Nucleus'], ['4', 'Mitochondria'], ['5', 'ER'], ['6', 'Golgi'], ['7', 'Vesicles'], ['8', 'Chloroplasts'], ['11', 'Microtubules']].map(([v, n]) => h('option', { value: v }, n))),
+      h('select', { title: 'Render quality', onchange: (e) => (explorer.quality = +e.target.value) }, ...[['0', 'Draft (fast)'], ['1', 'High'], ['2', 'Ultra']].map(([v, n]) => h('option', { value: v, selected: v === '1' }, n))),
       h('button', { class: 'btn', onclick: closeExplorer }, '✕ Close 3D'));
     box.append(legend, ui);
     box.legendEl = legend;
   }
   explorer.setType(reg.cell(id));
   box.legendEl.innerHTML = `<b>${reg.cell(id).name}</b> — 3D Explorer<br><span style="color:var(--muted)">Schematic cutaway; organelle counts reduced for clarity (Simplified). Drag to orbit, scroll to zoom.</span><ul style="margin:6px 0 0 16px;padding:0">${explorer.legend().map((x) => `<li>${x}</li>`).join('')}</ul>`;
-  explorer.cut = 0; explorer.active = true; box.classList.add('show');
+  explorer.cut = 5; explorer.active = true; box.classList.add('show');
   log(`3D Explorer: ${reg.cell(id).name}`, 'act');
 }
 function closeExplorer() { if (explorer) { explorer.active = false; $('#explorer').classList.remove('show'); } }

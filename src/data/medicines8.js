@@ -1,0 +1,133 @@
+// MEDICINES — expansion pack 8. Same engine and rules as medicines.js … medicines7.js: a drug
+// acts only on cells carrying its molecular target. pk: { thalf (h), Vd (L), ka (1/h), F, route }.
+// Each entry is one the earlier packs did not already contain. Doses and kinetics from
+// Goodman & Gilman, the BNF, WHO and DrugBank. Learning tool, not medical advice.
+const m = (id, name, cat, o) => ({ id, name, cat, med: true, D: 450, halfLife: Infinity, effects: [], ...o });
+
+export const MEDICINES8 = [
+  // ---------------------------------------------------------------- endocrine / cardiovascular
+  m('eplerenone', 'Eplerenone', 'Cardiovascular', {
+    cls: 'mineralocorticoidAntagonist', formula: 'C24H30O6', mw: 414.5, src: 'gg',
+    target: 'Mineralocorticoid (aldosterone) receptor',
+    mechanism: 'A selective aldosterone-receptor blocker. By occupying the receptor in the distal nephron it stops sodium retention and potassium wasting, lowering blood pressure and protecting the failing heart, with less of the breast tenderness spironolactone causes.',
+    dose: '25–50 mg orally once daily',
+    pk: { thalf: 5, Vd: 50, ka: 1.2, F: 0.7, route: 'oral' },
+    side: 'Hyperkalaemia, dizziness, raised creatinine; avoid with potassium-sparing drugs.',
+    resistance: 'Not an anti-infective; "escape" is really under-dosing against high aldosterone drive, overcome by titrating the dose.',
+    effects: [{ target: 'mineralocorticoidR', kind: 'antagonist', receptor: 'mineralocorticoidR', ec50: 8e-8, cls: 'mineralocorticoidAntagonist' }],
+  }),
+  m('calcitoninSalmon', 'Calcitonin (salmon)', 'Endocrine', {
+    cls: 'peptideHormone', formula: 'C145H240N44O48S2', mw: 3431.9, src: 'gg',
+    target: 'Calcitonin receptor on osteoclasts',
+    mechanism: 'A peptide hormone that binds osteoclast calcitonin receptors and switches off bone resorption, lowering blood calcium and easing the pain of Paget\'s disease and vertebral fractures. Salmon calcitonin is far more potent than the human form.',
+    dose: '100 IU subcutaneously daily, or 200 IU intranasally',
+    pk: { thalf: 1, Vd: 15, ka: 1.0, F: 0.3, route: 'subcutaneous' },
+    side: 'Nausea, flushing, injection-site reactions; long-term use may slightly raise cancer risk.',
+    resistance: 'Tachyphylaxis develops as osteoclasts down-regulate the receptor, so the effect wanes over months.',
+    effects: [{ target: 'calcitoninR', kind: 'agonist', receptor: 'calcitoninR', ec50: 1e-10, cls: 'peptideHormone', kingdoms: ['animal'] }],
+  }),
+  // ---------------------------------------------------------------- anti-inflammatory / immune
+  m('colchicine', 'Colchicine', 'General medicines', {
+    cls: 'microtubuleInhibitor', formula: 'C22H25NO6', mw: 399.4, src: 'gg',
+    target: 'Tubulin (microtubule assembly)',
+    mechanism: 'Binds tubulin and stops microtubules forming, which cripples the neutrophils that drive a gout flare — they can no longer migrate or release their inflammatory crystals. Also first-line for familial Mediterranean fever and pericarditis.',
+    dose: '500 µg orally once or twice daily',
+    pk: { thalf: 20, Vd: 40, ka: 1.1, F: 0.45, route: 'oral' },
+    side: 'Diarrhoea and nausea; dangerous in overdose with marrow suppression; narrow therapeutic window.',
+    resistance: 'Not anti-infective; efflux by P-glycoprotein lowers tissue levels and interacts with many drugs.',
+    effects: [{ target: 'tubulin', kind: 'antagonist', receptor: 'tubulin', ec50: 2e-8, cls: 'microtubuleInhibitor', kingdoms: ['animal'] }],
+  }),
+  m('infliximab', 'Infliximab', 'Biologics', {
+    cls: 'biologic', formula: 'antibody', mw: 149100, src: 'gg',
+    target: 'Tumour necrosis factor-alpha (TNF-α)',
+    mechanism: 'A monoclonal antibody that mops up TNF-α, the master inflammatory cytokine, and kills the cells displaying it. It calms the inflammation of ankylosing spondylitis, rheumatoid arthritis and inflammatory bowel disease.',
+    dose: '5 mg/kg IV at weeks 0, 2, 6 then every 8 weeks',
+    pk: { thalf: 220, Vd: 5, ka: 0, F: 1, route: 'IV' },
+    side: 'Reactivation of latent TB, serious infections, infusion reactions, and anti-drug antibodies.',
+    resistance: 'Patients form neutralising anti-drug antibodies that clear it faster and cause loss of response.',
+    effects: [{ target: 'TNF', kind: 'antagonist', receptor: 'TNF', ec50: 1e-9, cls: 'biologic', kingdoms: ['animal'] }],
+  }),
+  m('hydroxychloroquine', 'Hydroxychloroquine', 'Immunology', {
+    cls: 'antimalarialImmunomodulator', formula: 'C18H26ClN3O', mw: 335.9, src: 'gg',
+    target: 'Endosomal Toll-like-receptor signalling',
+    mechanism: 'Concentrates in lysosomes and raises their pH, blunting antigen processing and the TLR signalling that fuels autoimmunity. A mainstay in lupus and rheumatoid arthritis, and used in scleroderma for skin and joint symptoms.',
+    dose: '200–400 mg orally once daily',
+    pk: { thalf: 1000, Vd: 800, ka: 1.0, F: 0.75, route: 'oral' },
+    side: 'Retinal toxicity with long use (needs eye screening), rash, and rare cardiac conduction effects.',
+    resistance: 'In malaria, parasites pump it out of the food vacuole; as an immunomodulator "resistance" is really inadequate response needing step-up therapy.',
+    effects: [{ target: 'TLR', kind: 'antagonist', receptor: 'TLR', ec50: 3e-7, cls: 'antimalarialImmunomodulator', kingdoms: ['animal'] }],
+  }),
+  m('sulfasalazine', 'Sulfasalazine', 'Gastrointestinal', {
+    cls: 'aminosalicylate', formula: 'C18H14N4O5S', mw: 398.4, src: 'gg',
+    target: 'Mucosal inflammatory mediators (NF-κB pathway)',
+    mechanism: 'Gut bacteria split it into 5-aminosalicylate, which acts locally in the colon to damp the NF-κB-driven inflammation of ulcerative colitis; the whole molecule is also a disease-modifying drug in rheumatoid arthritis.',
+    dose: '500 mg–1 g orally two to four times daily',
+    pk: { thalf: 7, Vd: 10, ka: 0.6, F: 0.15, route: 'oral' },
+    side: 'Nausea, headache, reversible low sperm count, rash, and rare marrow suppression.',
+    resistance: 'Not anti-infective; loss of benefit usually reflects more severe disease needing escalation.',
+    effects: [{ target: 'NFKB', kind: 'antagonist', receptor: 'NFKB', ec50: 5e-6, cls: 'aminosalicylate', kingdoms: ['animal'] }],
+  }),
+  // ---------------------------------------------------------------- oncology
+  m('etoposide', 'Etoposide', 'Oncology', {
+    cls: 'topoII', formula: 'C29H32O13', mw: 588.6, src: 'gg',
+    target: 'Topoisomerase II',
+    mechanism: 'Traps topoisomerase II mid-cut, leaving the enzyme clamped to broken DNA strands it cannot religate; the double-strand breaks pile up and the dividing cell dies. Used in retinoblastoma, lung cancer, lymphoma and germ-cell tumours.',
+    dose: '100 mg/m² IV daily for several days per cycle',
+    pk: { thalf: 7, Vd: 20, ka: 0, F: 0.5, route: 'IV' },
+    side: 'Marrow suppression, hair loss, nausea, and a risk of secondary leukaemia.',
+    resistance: 'Tumours up-regulate P-glycoprotein efflux and alter topoisomerase II, lowering drug action.',
+    effects: [{ target: 'TOP2', kind: 'inhibitor', ec50: 5e-7, n: 1.4, cls: 'topoII', kingdoms: ['animal'] }],
+  }),
+  m('carboplatin', 'Carboplatin', 'Oncology', {
+    cls: 'platinum', formula: 'C6H12N2O4Pt', mw: 371.3, src: 'gg',
+    target: 'DNA (intra-strand cross-links)',
+    mechanism: 'A platinum drug that forms cross-links between DNA bases, kinking the helix so it cannot be read or copied; the dividing cell stalls and undergoes apoptosis. Gentler on the kidneys than cisplatin and dosed by renal clearance.',
+    dose: 'Dosed to a target AUC (Calvert formula) IV per cycle',
+    pk: { thalf: 3, Vd: 16, ka: 0, F: 1, route: 'IV' },
+    side: 'Marrow suppression (especially platelets), nausea, and allergic reactions on repeat cycles.',
+    resistance: 'Cells raise DNA-repair (nucleotide excision) capacity and detoxify the platinum with glutathione.',
+    effects: [{ target: 'DNA', kind: 'crosslink', ec50: 8e-6, n: 1.3, cls: 'platinum', kingdoms: ['animal'] }],
+  }),
+  // ---------------------------------------------------------------- respiratory / antifibrotic
+  m('pirfenidone', 'Pirfenidone', 'Respiratory', {
+    cls: 'antifibrotic', formula: 'C12H11NO', mw: 185.2, src: 'gg',
+    target: 'TGF-β–driven fibroblast activation',
+    mechanism: 'Dampens the TGF-β signalling that turns fibroblasts into collagen-spewing myofibroblasts, slowing the scarring of idiopathic pulmonary fibrosis and the lung disease of scleroderma. It does not reverse scar already laid down.',
+    dose: '801 mg orally three times daily with food',
+    pk: { thalf: 3, Vd: 60, ka: 1.2, F: 0.5, route: 'oral' },
+    side: 'Nausea, photosensitivity rash, weight loss, and raised liver enzymes.',
+    resistance: 'Not anti-infective; progression despite treatment reflects the limits of slowing, not curing, fibrosis.',
+    effects: [{ target: 'TGFB', kind: 'antagonist', receptor: 'TGFB', ec50: 2e-5, cls: 'antifibrotic', kingdoms: ['animal'] }],
+  }),
+  m('nintedanib', 'Nintedanib', 'Respiratory', {
+    cls: 'tki', formula: 'C31H33N5O4', mw: 539.6, src: 'gg',
+    target: 'VEGFR, PDGFR and FGFR tyrosine kinases',
+    mechanism: 'A triple tyrosine-kinase inhibitor that blocks the growth-factor signals fibroblasts use to proliferate and migrate, slowing the decline in lung function in pulmonary fibrosis and systemic-sclerosis lung disease.',
+    dose: '150 mg orally twice daily',
+    pk: { thalf: 10, Vd: 1050, ka: 1.0, F: 0.05, route: 'oral' },
+    side: 'Diarrhoea, nausea, raised liver enzymes, and bleeding risk.',
+    resistance: 'As an antifibrotic its ceiling is slowing progression; kinase-pathway redundancy limits the effect.',
+    effects: [{ target: 'RTK', kind: 'kinase', ec50: 3e-8, n: 1.5, cls: 'tki', kingdoms: ['animal'] }],
+  }),
+  m('theophylline', 'Theophylline', 'Respiratory', {
+    cls: 'methylxanthine', formula: 'C7H8N4O2', mw: 180.2, src: 'gg',
+    target: 'Phosphodiesterase and adenosine receptors',
+    mechanism: 'Inhibits phosphodiesterase (raising cyclic AMP) and blocks adenosine receptors, relaxing airway smooth muscle and stimulating breathing. An old bronchodilator kept for its narrow use because of a tight safety margin.',
+    dose: '200–400 mg orally twice daily (level-guided)',
+    pk: { thalf: 8, Vd: 35, ka: 1.4, F: 0.95, route: 'oral' },
+    side: 'Nausea, tremor, palpitations, and seizures or arrhythmia in overdose; many drug interactions.',
+    resistance: 'Not anti-infective; smoking induces its metabolism, so smokers need higher doses.',
+    effects: [{ target: 'PDE', kind: 'inhibitor', ec50: 5e-5, n: 1, cls: 'methylxanthine', kingdoms: ['animal'] }],
+  }),
+  // ---------------------------------------------------------------- haematology
+  m('deferasirox', 'Deferasirox', 'Hematologic', {
+    cls: 'ironChelator', formula: 'C21H15N3O4', mw: 373.4, src: 'gg',
+    target: 'Free and tissue iron (Fe³⁺)',
+    mechanism: 'An oral iron chelator that grabs excess iron and carries it out in the bile, unloading the overloaded liver and heart in haemochromatosis and in patients needing repeated transfusions.',
+    dose: '14–28 mg/kg orally once daily',
+    pk: { thalf: 11, Vd: 14, ka: 0.8, F: 0.7, route: 'oral' },
+    side: 'Kidney and liver impairment, gut upset, and rare gastrointestinal bleeding.',
+    resistance: 'Not anti-infective; under-chelation reflects ongoing iron loading from diet or transfusion.',
+    effects: [{ target: 'iron', kind: 'chelator', ec50: 1e-6, n: 1, cls: 'ironChelator', kingdoms: ['animal'] }],
+  }),
+];
