@@ -47,7 +47,12 @@ export function drawGlyph(cv, glyph, color = '#4fd1c5', size = 60) {
   cv.width = size; cv.height = size;
   const g = cv.getContext('2d');
   const grd = g.createRadialGradient(size / 2, size / 2, 2, size / 2, size / 2, size / 2);
-  grd.addColorStop(0, color + '55'); grd.addColorStop(1, 'transparent');
+  // Build a translucent inner colour. A hex string takes an alpha suffix; an rgb()/other
+  // colour must be wrapped so we never produce an invalid value like "rgb(1,2,3)55".
+  const soft = /^#([0-9a-f]{6}|[0-9a-f]{3})$/i.test(color) ? color + '55'
+    : color.startsWith('rgb(') ? color.replace('rgb(', 'rgba(').replace(')', ',0.33)')
+    : color;
+  grd.addColorStop(0, soft); grd.addColorStop(1, 'transparent');
   g.fillStyle = grd; g.fillRect(0, 0, size, size);
   g.font = `${size * 0.55}px "Segoe UI Emoji", "Apple Color Emoji", sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
   g.fillText(glyph, size / 2, size / 2 + 2);
