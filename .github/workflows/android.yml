@@ -36,6 +36,10 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '17'
+          # Reuse downloaded Gradle dependencies between runs, so a build doesn't have to
+          # fetch everything from Maven Central each time (it rate-limits shared runners
+          # with HTTP 429, which broke the Dec 14 master build).
+          cache: 'gradle'
 
       # ubuntu-latest ships the Android SDK (platform-34, build-tools, licenses accepted)
       # at $ANDROID_SDK_ROOT, so Gradle finds it with no extra setup action.
